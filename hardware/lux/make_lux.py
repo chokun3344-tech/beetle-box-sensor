@@ -122,10 +122,13 @@ def cap():
     m = m - rev([(6.0, X_REAR + 0.1), (6.5, X_REAR + 0.1), (6.5, X_REAR + 1), (6.0, X_REAR + 1)])
     return m
 
-def button():
+ACT_TOP = P["zb"] + 13.0                      # ยอด actuator tact switch 6×6×13
+STEM_BOT = ACT_TOP + 0.25                     # ข้อ 1: เว้นช่อง 0.25 มม. ตอนพัก (เดิม 0.08 → กดติดตั้งผิดเมื่อชิ้นคลาดเคลื่อน)
+
+def button(dr=0.0):                           # dr = ปรับรัศมีหัว ±0.2 สำหรับทดสอบพิมพ์ fit
     bx = P["btn_x"]
-    head = cylz(bx, 0, 3.45, 14.0, 16.5, 64) ^ cylx(0, 0, R + 0.15, bx - 5, bx + 5, 160)
-    stem = cylz(bx, 0, 1.6, 8.0, 14.1, 32)
+    head = cylz(bx, 0, 3.45 + dr, 14.0, 16.5, 64) ^ cylx(0, 0, R + 0.15, bx - 5, bx + 5, 160)
+    stem = cylz(bx, 0, 1.6, STEM_BOT, 14.1, 32)
     flange = cylz(bx, 0, 2.6, 11.9, 12.5, 48)
     return union([head, stem, flange])
 
@@ -220,7 +223,11 @@ def real_parts():
     d["parts_rear_edge"] = box(X(8) - 1.3, X(13) + 1.3, -8.6, 8.6, zb, zb + 3.0)
     d["bms"] = box(6.0, 36.0, -6.3, -1.8, -10.8, -8.8)
     d["cell"] = cylx(0, 0, P["cell_d"] / 2, X_CELL0, X_CELL1, 64)
-    d["spring"] = cylx(0, 0, 7.5, X_CELL1, X_CELL1 + P["spring"], 32)
+    # ข้อ 2: แหวนสัมผัสขั้วลบ (นิกเกิลชุบ/สแตนเลส 0.2 มม.) ระหว่างหน้าถ่านกับสปริง · ขาบัดกรีต่อสาย B− ที่ขอบแหวน
+    # ขาบัดกรี B− ยื่นออกทางบวก Y (กว้าง 3 มม.) ไม่ชนผนังปลอก (r 9.75)
+    tab = box(X_CELL1, X_CELL1 + 0.2, 6.5, 9.2, -1.5, 1.5)
+    d["neg_contact_ring"] = (cylx(0, 0, 7.0, X_CELL1, X_CELL1 + 0.2, 64) - cylx(0, 0, 3.0, X_CELL1 - 0.1, X_CELL1 + 0.3, 48)) + tab
+    d["spring"] = cylx(0, 0, 7.5, X_CELL1 + 0.2, X_CELL1 + P["spring"], 32)
     d["cable"] = cylz(P["cable"][0], P["cable"][1], 2.0, -30.0, -10.8, 24)
     d["light_pipes"] = union([cylz(P["led"][0], s * P["led"][1], 1.0, pcb_z0 + 1.7, 13.8, 24) for s in (-1, 1)])
     d["magnets"] = union([cylz(mx, 0, 3.0, P["cradle"][2] + 0.1, P["cradle"][2] + 4.1, 32) for mx in P["mag"]] +
@@ -231,7 +238,8 @@ def real_parts():
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "stl"; os.makedirs(out, exist_ok=True)
     parts = dict(lux_body=body(), lux_bezel=bezel(), lux_cap=cap(), lux_button=button(), lux_sled=sled(), lux_sleeve=sleeve(),
-                 lux_cradle=cradle(), lux_pod=pod())
+                 lux_cradle=cradle(), lux_pod=pod(),
+                 lux_button_fit_m01=button(-0.1), lux_button_fit_p01=button(+0.1))   # ข้อ 1: ชุดทดสอบ fit ±0.1 (ช่องเดิม 0.2 → 0.3 / 0.1)
     inlay = wordmark(0.3) ^ cylx(0, 0, R - 0.06, 0, 200, 256)          # ทองเติมร่องตัวอักษร (สีทองแต้ม)
     save_stl(inlay, f"{out}/lux_inlay.stl")
     real = real_parts()
@@ -242,7 +250,9 @@ if __name__ == "__main__":
         save_stl(m, f"{out}/real_{k}.stl")
     # ชนกัน: ชิ้นพิมพ์ทุกคู่ + ชิ้นพิมพ์ vs ของจริง (ยกเว้นคู่ที่ตั้งใจสัมผัส)
     allow = {("lux_cradle", "magnets"), ("lux_pod", "magnets"),
-             ("lux_body", "usb_plug"), ("lux_body", "light_pipes")}
+             ("lux_body", "usb_plug"), ("lux_body", "light_pipes"),
+             ("lux_button", "lux_button_fit_m01"), ("lux_button", "lux_button_fit_p01"),
+             ("lux_button_fit_m01", "lux_button_fit_p01")}          # ชุดทดสอบ fit = ตัวเลือกแทนกัน
     names = list(parts) + list(real)
     allp = {**parts, **real}
     for i, a in enumerate(names):

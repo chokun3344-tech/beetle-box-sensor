@@ -49,11 +49,11 @@
    "tris": 132890
   },
   "lux_button": {
-   "vol_cm3": 0.1,
+   "vol_cm3": 0.09,
    "bbox": [
     28.85,
     -3.45,
-    8.0,
+    8.17,
     35.75,
     3.45,
     15.15
@@ -117,9 +117,41 @@
    "genus": 11,
    "status": "No error",
    "tris": 5976
+  },
+  "lux_button_fit_m01": {
+   "vol_cm3": 0.09,
+   "bbox": [
+    28.95,
+    -3.35,
+    8.17,
+    35.65,
+    3.35,
+    15.15
+   ],
+   "genus": 0,
+   "status": "No error",
+   "tris": 740
+  },
+  "lux_button_fit_p01": {
+   "vol_cm3": 0.1,
+   "bbox": [
+    28.75,
+    -3.55,
+    8.17,
+    35.85,
+    3.55,
+    15.15
+   ],
+   "genus": 0,
+   "status": "No error",
+   "tris": 748
   }
  },
- "clash": {},
+ "clash": {
+  "lux_button × lux_button_fit_m01": "ok-ตั้งใจ 91.635",
+  "lux_button × lux_button_fit_p01": "ok-ตั้งใจ 93.673",
+  "lux_button_fit_m01 × lux_button_fit_p01": "ok-ตั้งใจ 91.635"
+ },
  "notes": [],
  "insert_max_r (ต้อง < ยอดเกลียวใน 13.0)": {
   "lux_sled": 12.85,
