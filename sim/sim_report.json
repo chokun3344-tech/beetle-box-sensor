@@ -1,0 +1,464 @@
+{
+ "S1 ปกติ 14 วัน": {
+  "PASS": true,
+  "checks": {
+   "ทุกการวัดขึ้นชีต (ค้างท้ายรัน ≤6)": true,
+   "ไม่มีแถวซ้ำ": true,
+   "เวลาในชีตคลาดไม่เกิน 5 วิ (≈เวลาส่ง HTTP)": true,
+   "ไม่มีแจ้งเตือนผิด": true,
+   "ไม่เขียน NVS ตอนตื่นปกติ": true,
+   "ค่าแมท ±0.2°C": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S1_ปกติ14วัน",
+   "days": 14.0,
+   "boots": 2012,
+   "rows": 2011,
+   "posts": 336,
+   "mAh_per_day": 4.47,
+   "soc_end": 97.3,
+   "awake_s_per_day": 176.3,
+   "vmin": 4.112,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  },
+  "timestamp_err_s": 3.8511199976783246
+ },
+ "S2 RTC เพี้ยน 5%": {
+  "PASS": true,
+  "checks": {
+   "เวลาในชีตคลาด < 4 นาที": true,
+   "ระยะวัด 9–11 นาที": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S2_RTCเพี้ยน",
+   "days": 3.0,
+   "boots": 453,
+   "rows": 451,
+   "posts": 76,
+   "mAh_per_day": 4.75,
+   "soc_end": 99.4,
+   "awake_s_per_day": 194.3,
+   "vmin": 4.139,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  },
+  "timestamp_err_s": 140.1
+ },
+ "S3 ห้องร้อน": {
+  "PASS": true,
+  "checks": {
+   "มีแถวแจ้ง ร้อน": true,
+   "ส่งถึงชีตภายใน 11 นาที": true,
+   "หายร้อนแล้วไม่แจ้งค้าง": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S3_ร้อน",
+   "days": 3.01,
+   "boots": 432,
+   "rows": 427,
+   "posts": 72,
+   "mAh_per_day": 4.53,
+   "soc_end": 99.4,
+   "awake_s_per_day": 184.9,
+   "vmin": 4.14,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  },
+  "alert_latency_s": 306.9
+ },
+ "S4 แมทหมักซ้ำ": {
+  "PASS": true,
+  "checks": {
+   "มีแจ้ง แมทหมักซ้ำ": true,
+   "ไม่แจ้งวันแรก": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S4_แมทหมักซ้ำ",
+   "days": 3.01,
+   "boots": 432,
+   "rows": 427,
+   "posts": 74,
+   "mAh_per_day": 4.63,
+   "soc_end": 99.4,
+   "awake_s_per_day": 187.8,
+   "vmin": 4.14,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 2/2",
+    "ok 4/4",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S5 แมทแห้ง/แฉะ": {
+  "PASS": true,
+  "checks": {
+   "แจ้ง แมทแห้ง": true,
+   "แจ้ง แมทแฉะ": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S5_แห้งแฉะ",
+   "days": 3.01,
+   "boots": 432,
+   "rows": 427,
+   "posts": 72,
+   "mAh_per_day": 4.53,
+   "soc_end": 99.4,
+   "awake_s_per_day": 184.9,
+   "vmin": 4.14,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S6 ไวไฟล่ม 12 ชม.": {
+  "PASS": true,
+  "checks": {
+   "ไม่มีแถวซ้ำ": true,
+   "ข้อมูลไม่หาย": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S6_ไวไฟล่ม12ชม",
+   "days": 2.01,
+   "boots": 288,
+   "rows": 283,
+   "posts": 36,
+   "mAh_per_day": 5.49,
+   "soc_end": 99.6,
+   "awake_s_per_day": 218.7,
+   "vmin": 4.142,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6",
+    "ok 78/78"
+   ]
+  },
+  "rows_lost": 0
+ },
+ "S7 คำตอบหาย": {
+  "PASS": true,
+  "checks": {
+   "ไม่มีแถวซ้ำ": true,
+   "ไม่หาย": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S7_คำตอบหาย",
+   "days": 2.0,
+   "boots": 288,
+   "rows": 283,
+   "posts": 48,
+   "mAh_per_day": 5.3,
+   "soc_end": 99.6,
+   "awake_s_per_day": 212.9,
+   "vmin": 4.142,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/12",
+    "ok 6/6"
+   ]
+  },
+  "duplicates": 0
+ },
+ "S8 HTTP 500": {
+  "PASS": true,
+  "checks": {
+   "ไม่หาย": true,
+   "ไม่ซ้ำ": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S8_HTTP500",
+   "days": 2.0,
+   "boots": 288,
+   "rows": 283,
+   "posts": 36,
+   "mAh_per_day": 4.57,
+   "soc_end": 99.6,
+   "awake_s_per_day": 190.5,
+   "vmin": 4.142,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 12/12",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S9 แบตใกล้หมด": {
+  "PASS": true,
+  "checks": {
+   "แจ้ง แบตต่ำ": true,
+   "หยุดเองก่อนไฟตก (ไม่ brownout)": true,
+   "เข้าโหมดหลับยาว": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S9_แบตหมด",
+   "days": 9.11,
+   "boots": 1310,
+   "rows": 1310,
+   "posts": 220,
+   "mAh_per_day": 4.5,
+   "soc_end": 5.2,
+   "awake_s_per_day": 178.4,
+   "vmin": 3.273,
+   "brownouts": 0,
+   "dead": true,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  },
+  "v_last": 3.273
+ },
+ "S10 ถอดโพรบ": {
+  "PASS": true,
+  "checks": {
+   "แจ้ง เซนเซอร์หาย": true,
+   "ค่าแมทว่าง ไม่ใช่ 85/-127": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S10_ถอดโพรบ",
+   "days": 1.0,
+   "boots": 144,
+   "rows": 139,
+   "posts": 24,
+   "mAh_per_day": 4.68,
+   "soc_end": 99.8,
+   "awake_s_per_day": 205.0,
+   "vmin": 4.145,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S11 SCD41": {
+  "PASS": true,
+  "checks": {
+   "เขียน EEPROM SCD41 ไม่เกิน 1 ครั้ง": true,
+   "ไม่มีค่าแรกหลังจ่ายไฟ (5321) หลุด": true,
+   "CO2 ทุกชั่วโมง": true,
+   "แจ้ง CO2สูงมาก": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S11_SCD41",
+   "days": 3.0,
+   "boots": 430,
+   "rows": 427,
+   "posts": 72,
+   "mAh_per_day": 6.13,
+   "soc_end": 99.3,
+   "awake_s_per_day": 430.2,
+   "vmin": 4.138,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  },
+  "scd_eeprom_writes": "1"
+ },
+ "S12 DS18B20 2 ตัว hold 15µs": {
+  "PASS": true,
+  "checks": {
+   "ตัว1 = 25.25±0.13": true,
+   "ตัว2 = 22.5±0.13": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S12_DS2ตัว_15us",
+   "days": 0.31,
+   "boots": 44,
+   "rows": 43,
+   "posts": 8,
+   "mAh_per_day": 5.62,
+   "soc_end": 99.9,
+   "awake_s_per_day": 296.6,
+   "vmin": 4.146,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S12 DS18B20 2 ตัว hold 45µs": {
+  "PASS": true,
+  "checks": {
+   "ตัว1 = 25.25±0.13": true,
+   "ตัว2 = 22.5±0.13": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S12_DS2ตัว_45us",
+   "days": 0.31,
+   "boots": 44,
+   "rows": 43,
+   "posts": 8,
+   "mAh_per_day": 5.62,
+   "soc_end": 99.9,
+   "awake_s_per_day": 296.6,
+   "vmin": 4.146,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S13 กดปุ่ม": {
+  "PASS": true,
+  "checks": {
+   "ส่งทันทีหลังกด < 30 วิ": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S13_กดปุ่ม",
+   "days": 0.2,
+   "boots": 29,
+   "rows": 26,
+   "posts": 6,
+   "mAh_per_day": 6.58,
+   "soc_end": 99.9,
+   "awake_s_per_day": 370.3,
+   "vmin": 4.147,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S14 secret ผิด (ทดสอบตัวทดสอบ)": {
+  "PASS": true,
+  "checks": {
+   "ชีตปฏิเสธทุกครั้ง": true,
+   "ไม่มีแถวเข้า": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S14_secretผิด",
+   "days": 0.2,
+   "boots": 29,
+   "rows": 0,
+   "posts": 5,
+   "mAh_per_day": 5.83,
+   "soc_end": 100.0,
+   "awake_s_per_day": 343.4,
+   "vmin": 4.147,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "denied"
+   ]
+  }
+ },
+ "S16 เน็ตช้า": {
+  "PASS": true,
+  "mAh_per_day": 8.46,
+  "life_days": 315
+ },
+ "S17 คำตอบหายแล้วส่งซ้ำ": {
+  "PASS": true,
+  "checks": {
+   "ไม่ซ้ำ": true,
+   "ไม่หาย": true
+  },
+  "bad_flags": {},
+  "summary": {
+   "name": "S17_รีเซ็ต",
+   "days": 1.0,
+   "boots": 144,
+   "rows": 139,
+   "posts": 24,
+   "mAh_per_day": 4.85,
+   "soc_end": 99.8,
+   "awake_s_per_day": 211.7,
+   "vmin": 4.145,
+   "brownouts": 0,
+   "dead": false,
+   "flags": {},
+   "nvs_writes_on_timer_wakes": 0,
+   "replies": [
+    "ok 1/1",
+    "ok 6/12",
+    "ok 6/6"
+   ]
+  }
+ },
+ "S15 อายุแบต": {
+  "PASS": true,
+  "mAh_per_day": 4.46,
+  "awake_s_per_day": 174.9,
+  "life_days": 500
+ }
+}

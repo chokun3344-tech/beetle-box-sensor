@@ -1,0 +1,5 @@
+firmware/box_sensor/secrets.h
+sim/build/
+__pycache__/
+*.pyc
+.env
