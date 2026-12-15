@@ -181,12 +181,12 @@ int32_t bh1750() {
 
 int avgMv(int pin, int n = 16) { long s = 0; for (int i = 0; i < n; i++) s += analogReadMilliVolts(pin); return s / n; }
 int batMv() { return lroundf(avgMv(PIN_BAT) * cfg.batK); }
-float moistPct(int mv) { return 100.0f * (cfg.airMv - mv) / (float)(cfg.airMv - cfg.waterMv); }
+float moistPct(int mv) { return constrain(100.0f * (cfg.airMv - mv) / (float)(cfg.airMv - cfg.waterMv), 0.0f, 100.0f); }
 int16_t i10(float v) { return isnan(v) ? NAN_I16 : (int16_t)lroundf(v * 10); }
 
 // ---------- วัด 1 รอบ ----------
 uint16_t detected = 0;   // บิตเหมือน cfg.need
-Rec measure(bool withCo2) {
+Rec measure(bool withCo2, bool heat = true) {          // heat=false: คำสั่ง status ห้ามเปิด heater
   Rec r; r.t = time(nullptr); r.seq = 0; r.co2 = 0; r.lux = -1; r.alert = 0;
   detected = 0;
   sensorsOn();
@@ -206,7 +206,7 @@ Rec measure(bool withCo2) {
   if (mv > 300 && mv < 3200) detected |= 4;            // หลุด/ขาดจะอ่านได้ ~0 หรือเต็มสเกล
 
   // heater SHT40 ไล่ไอน้ำ (ใช้ค่าก่อนเปิด heater) ไม่เกินทุก 6 ชม.
-  if (!isnan(rh) && rh >= RH_HEATER_PCT && r.t - lastHeater > 6 * 3600) {
+  if (heat && !isnan(rh) && rh >= RH_HEATER_PCT && r.t - lastHeater > 6 * 3600) {
     float a, b; sht40(a, b, 0x39, 1100); lastHeater = r.t;
   }
   if (withCo2 && (detected & 8)) {
@@ -260,6 +260,7 @@ void push(Rec r) {
 String jnum(int16_t v) { return v == NAN_I16 ? String("null") : String(v / 10.0f, 1); }
 bool upload() {
   if (!nBuf) return true;
+  if (cfg.id == "T00") { Serial.println("ยังไม่ตั้งรหัสกล่อง — พิมพ์ 'id T02' ก่อน (ไม่ส่ง กันลงแถวผิดกล่อง)"); return false; }
   WiFi.mode(WIFI_STA);
   if (wifiCh) WiFi.begin(WIFI_SSID, WIFI_PASS, wifiCh, wifiBssid); else WiFi.begin(WIFI_SSID, WIFI_PASS);
   uint32_t t0 = millis();
@@ -272,14 +273,25 @@ bool upload() {
   }
   wifiCh = WiFi.channel(); memcpy(wifiBssid, WiFi.BSSID(), 6);
 
+  // ซิงก์เวลาจริงก่อน: อายุแถว (age) = เวลาส่ง − เวลาวัด ต้องมาจากเวลาที่ถูกต้อง (เดิมไม่ได้ sync เลย)
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  uint32_t tn = millis();
+  while (time(nullptr) < 1700000000 && millis() - tn < 5000) delay(100);
+  if (time(nullptr) < 1700000000) {
+    WiFi.disconnect(true); WiFi.mode(WIFI_OFF);
+    Serial.println("NTP ไม่ตอบ — ไม่ส่ง เก็บค้างไว้รอบหน้า");
+    return false;
+  }
   uint32_t now = time(nullptr);
   String j; j.reserve(160 + nBuf * 150);
   j += "{\"type\":\"box\",\"secret\":\""; j += SECRET; j += "\",\"id\":\""; j += cfg.id;
   j += "\",\"fw\":\"" FW_VERSION "\",\"boot\":"; j += cfg.bootId; j += ",\"rssi\":"; j += (int)WiFi.RSSI(); j += ",\"rows\":[";
+  int nSkip = 0;   // วัดก่อน NTP ซิงก์ (บูตแรก/หลังไฟดับ): เวลาวัดเป็นเวลาเครื่อง ไม่ใช่ epoch → ใช้ age 0 (ส่งทันทีในรอบเดียวกัน คลาดแค่วินาที)
   for (int i = 0; i < nBuf; i++) {
     const Rec& r = buf[i];
     if (i) j += ",";
-    j += "{\"seq\":"; j += r.seq; j += ",\"age\":"; j += (now - r.t);
+    if (r.t < 1700000000) nSkip++;
+    j += "{\"seq\":"; j += r.seq; j += ",\"age\":"; j += (r.t < 1700000000 ? 0 : now - r.t);
     j += ",\"tA\":" + jnum(r.tAir) + ",\"rh\":" + jnum(r.rh) + ",\"tM\":" + jnum(r.tMat) + ",\"tM2\":" + jnum(r.tMat2);
     j += ",\"mo\":" + jnum(r.moist) + ",\"mv\":" + String(r.moistMv);
     j += ",\"co2\":" + (r.co2 ? String(r.co2) : String("null"));
@@ -287,17 +299,22 @@ bool upload() {
     j += ",\"bat\":" + String(r.batMv / 1000.0f, 2) + ",\"al\":\"" + alertText(r.alert) + "\"}";
   }
   j += "]}";
+  if (nSkip) Serial.printf("แถวที่วัดก่อนซิงก์เวลา %d แถว: ใช้ age 0\n", nSkip);
 
   WiFiClientSecure cli; cli.setInsecure();
-  HTTPClient http; http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);   // ไม่ตาม 302 = ไม่ POST ซ้ำ
+  HTTPClient http; http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);   // 302 → GET ไปรับผล (ไม่ POST ซ้ำ)
   http.setTimeout(8000);
   http.begin(cli, SCRIPT_URL); http.addHeader("Content-Type", "application/json");
   int code = http.POST(j);
+  String resp = (code > 0) ? http.getString() : String();   // ต้องได้ "ok ..." จาก Apps Script จึงถือว่าส่งแล้ว
   http.end();
   WiFi.disconnect(true); WiFi.mode(WIFI_OFF);
-  bool ok = (code == 200 || code == 302);                // Apps Script ทำงานเสร็จก่อนตอบ 302
-  Serial.printf("ส่งชีต %d แถว: HTTP %d\n", nBuf, code);
-  if (ok) { sentAlert = buf[nBuf - 1].alert; nBuf = 0; }
+  bool ok = (code == 200) && resp.startsWith("ok");          // HTTP 200 แต่ body เป็นหน้า error = ไม่สำเร็จ (ไม่ล้างบัฟเฟอร์)
+  Serial.printf("ส่งชีต %d แถว: HTTP %d · %s\n", nBuf, code, resp.c_str());
+  if (ok) {
+    uint16_t a = 0; for (int i = 0; i < nBuf; i++) a |= buf[i].alert;   // จำทุกแจ้งเตือนในชุดที่ส่ง ไม่ใช่แค่แถวสุดท้าย
+    sentAlert = a; nBuf = 0;
+  }
   return ok;
 }
 
@@ -320,13 +337,13 @@ void goSleep(bool buttonOnly = false) {
 // ---------- คำสั่ง USB ----------
 void help() {
   Serial.println(
-    "status | id T02 | cal air | cal water | cal ok | probes | bat 3.95 | frc 420 | scdcfg | interval 10 | send | sleep");
+    "status | id T02 | cal air | cal water | cal ok | probes | bat 3.95 | frc 420 | scdcfg | interval 10 | send | need clear | sleep");
 }
 void status() {
   Serial.printf("[%s] กล่อง %s ตื่นทุก %d นาที · ค้างส่ง %u แถว\n", FW_VERSION, cfg.id.c_str(), cfg.interval, nBuf);
   Serial.printf("คาลิเบรตแมท air %d mV water %d mV ok %.0f%% · แบต x%.3f · SCD41 ตั้งค่า %s\n",
                 cfg.airMv, cfg.waterMv, cfg.okPct, cfg.batK, cfg.scdCfg ? "แล้ว" : "ยัง");
-  Rec r = measure(false);
+  Rec r = measure(false, false);
   Serial.printf("เจอ: SHT40 %s · DS18B20 %s · ความชื้นแมท %s · SCD41 %s · BH1750 %s\n",
                 detected & 1 ? "✓" : "✗", detected & 2 ? "✓" : "✗", detected & 4 ? "✓" : "✗", detected & 8 ? "✓" : "✗",
                 r.lux >= 0 ? "✓" : "-");
@@ -363,6 +380,8 @@ bool handle(String c) {
   else if (c == "scdcfg") { sensorsOn(); cfg.scdCfg = scd41Config(); sensorsOff(); saveCfg(); Serial.println(cfg.scdCfg ? "SCD41 ok" : "SCD41 ไม่ตอบ"); }
   else if (c.startsWith("interval ")) { cfg.interval = constrain(c.substring(9).toInt(), 1, 120); saveCfg(); Serial.printf("ทุก %d นาที\n", cfg.interval); }
   else if (c == "send") { Rec r = measure(true); printRec(r); push(r); upload(); }
+  // (หมายเหตุ: "need clear" อยู่ด้านบนแล้ว)
+  else if (c == "need clear") { cfg.need = detected; saveCfg(); Serial.printf("need = %u (เซนเซอร์ที่เจอตอนนี้)\n", cfg.need); }
   else if (c == "sleep") return true;
   else help();
   return false;
@@ -402,7 +421,7 @@ void setup() {
   if (!cfg.scdCfg && present(SCD_ADDR)) cfg.scdCfg = scd41Config();
   sensorsOff();
   status(); help();
-  cfg.need = detected; saveCfg();                    // เซนเซอร์ที่เจอตอนติดตั้ง = ต้องมีตลอด
+  cfg.need |= detected; saveCfg();                   // เซนเซอร์ที่เคยเจอ = ต้องมีตลอด (ไม่ลดเองเมื่อหลุดตอนบูต; ล้างด้วย "need clear")
   Serial.printf("รอคำสั่ง %d วิ (พิมพ์ sleep เพื่อเริ่มเลย)\n", CMD_WINDOW_MS / 1000);
   uint32_t t0 = millis(); String line;
   pinMode(PIN_LED, OUTPUT);

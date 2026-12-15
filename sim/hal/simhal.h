@@ -59,6 +59,7 @@ void sim_brownout();
 struct Sim {
   // อินพุตจาก driver
   double t0_us = 0;            // เวลาเสมือนตอนเริ่มบูต (ตั้งแต่จ่ายไฟครั้งแรก)
+  bool ntp_on = false; bool epoch_ok = false; double ntp_base = 1797292800.0;   // epoch_ok: RTC ยังจำเวลาจริงจากบูตก่อน (ไม่ไฟดับ)   // หลัง NTP: time() = epoch จริง = เวลาเสมือน + ntp_base
   int wake = 0;                // 0 poweron, 1 timer, 2 ext1
   double vocv = 3.9, rint = 0.08;
   double airT = 25, rh = 85, matT = 25, matT2 = NAN, moist = 0.5, lux = 3, co2 = 600;
@@ -120,7 +121,8 @@ uint32_t analogReadMilliVolts(int pin);
 // ---------------- time() ----------------
 #include <ctime>
 #define time sim_time
-inline time_t sim_time(time_t* t) { time_t v = (time_t)((SIM.t0_us + SIM.now_us) / 1e6); if (t) *t = v; return v; }
+inline void configTime(long, int, const char*, const char*) { SIM.ntp_on = SIM.wifi_ok; }   // NTP: ซิงก์ทันทีถ้าเน็ตปกติ
+inline time_t sim_time(time_t* t) { time_t v = (time_t)((SIM.t0_us + SIM.now_us) / 1e6 + ((SIM.ntp_on || SIM.epoch_ok) ? SIM.ntp_base : 0)); if (t) *t = v; return v; }
 
 // ---------------- RTC memory ----------------
 #define RTC_DATA_ATTR __attribute__((section("rtcdata"), used))
@@ -257,8 +259,10 @@ struct WiFiSim {
 extern WiFiSim WiFi;
 struct WiFiClientSecure { void setInsecure() {} };
 #define HTTPC_STRICT_FOLLOW_REDIRECTS 1
+#define HTTPC_FORCE_FOLLOW_REDIRECTS 2
 struct HTTPClient {
-  std::string url;
+  std::string url, resp;
+  String getString() { return String(resp.c_str()); }
   void setFollowRedirects(int) {}
   void setTimeout(int) {}
   bool begin(WiFiClientSecure&, const char* u) { url = u; return true; }

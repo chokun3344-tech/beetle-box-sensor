@@ -23,6 +23,10 @@ def calibrated(name, days, wake_first=1, **kw):
     return r
 
 
+def rt(row):
+    return row[0] / 1000 - 1797292800          # เวลาชีต (epoch ms) → วินาทีเทียบเวลาจำลอง
+
+
 def meas_times(r):
     return [b["t"] for b in r.boots if not b["brown"]]
 
@@ -33,7 +37,7 @@ def ts_error(r):
     errs = []
     mt = [m + 0.5 for m in mt]          # บูตปกติวัดที่ ~0.5 วิหลังตื่น (แถวแรก = บูตเปิดเครื่อง หลังหน้าต่างคำสั่ง ไม่นับ)
     for row in r.rows[1:]:
-        t = row[0] / 1000
+        t = rt(row)
         errs.append(min(abs(t - m) for m in mt))
     return max(errs) if errs else None
 
@@ -62,7 +66,7 @@ def row_owner(r):
     mt = meas_times(r)
     own = {}
     for row in r.rows:
-        t = row[0] / 1000
+        t = rt(row)
         i = min(range(len(mt)), key=lambda k: abs(mt[k] + 31 * (k == 0) - t))
         own[i] = own.get(i, 0) + 1
     return own, mt
@@ -100,16 +104,16 @@ RESULTS["S2 RTC เพี้ยน 5%"]["timestamp_err_s"] = round(err, 1)
 hot = lambda t: 86400 + 13 * 3600 <= t <= 86400 + 16 * 3600
 r = calibrated("S3_ร้อน", 3, env=lambda t: {"airT": 29.5, "matT": 28.6} if hot(t) else {}).run()
 t_hot = 86400 + 13 * 3600
-posts_hot = [p["t_ms"] / 1000 for p in r.posts if any("ร้อน" in x["al"] for x in p["body"]["rows"])]
+posts_hot = [p["t_ms"] / 1000 - 1797292800 for p in r.posts if any("ร้อน" in x["al"] for x in p["body"]["rows"])]
 lat = (min(posts_hot) - t_hot) if posts_hot else 1e9
 check("S3 ห้องร้อน", r, [("มีแถวแจ้ง ร้อน", len(alert_rows(r, "ร้อน")) > 0), ("ส่งถึงชีตภายใน 11 นาที", lat < 660),
-                        ("หายร้อนแล้วไม่แจ้งค้าง", not any("ร้อน" in str(row[11]) for row in r.rows if row[0] / 1000 > 86400 + 17 * 3600))])
+                        ("หายร้อนแล้วไม่แจ้งค้าง", not any("ร้อน" in str(row[11]) for row in r.rows if rt(row) > 86400 + 17 * 3600))])
 RESULTS["S3 ห้องร้อน"]["alert_latency_s"] = round(lat, 1)
 
 # ---------- S4 แมทหมักซ้ำ (แมทอุ่นขึ้นเรื่อยๆ) ----------
 r = calibrated("S4_แมทหมักซ้ำ", 3, env=lambda t: {"matT": 24.9 + min(5, max(0, (t - 86400) / 86400 * 5))}).run()
 check("S4 แมทหมักซ้ำ", r, [("มีแจ้ง แมทหมักซ้ำ", len(alert_rows(r, "แมทหมักซ้ำ")) > 0),
-                          ("ไม่แจ้งวันแรก", not any("แมทหมักซ้ำ" in str(row[11]) for row in r.rows if row[0] / 1000 < 86400))])
+                          ("ไม่แจ้งวันแรก", not any("แมทหมักซ้ำ" in str(row[11]) for row in r.rows if rt(row) < 86400))])
 
 # ---------- S5 แมทแห้ง/แฉะ ----------
 r = calibrated("S5_แห้งแฉะ", 3, env=lambda t: {"moist": 0.30 if t > 86400 else 0.55} if t < 2 * 86400 else {"moist": 0.80}).run()
@@ -141,7 +145,7 @@ RESULTS["S9 แบตใกล้หมด"]["v_last"] = round(min(b["vmin"] for
 # ---------- S10 ถอดโพรบ DS18B20 กลางทาง ----------
 r = calibrated("S10_ถอดโพรบ", 1, ev={"dyn": {"has_ds": lambda t: 0 if t > 12 * 3600 else 1}}).run()
 check("S10 ถอดโพรบ", r, [("แจ้ง เซนเซอร์หาย", len(alert_rows(r, "เซนเซอร์หาย")) > 0),
-                         ("ค่าแมทว่าง ไม่ใช่ 85/-127", all(row[4] in ("", None) for row in r.rows if row[0] / 1000 > 12 * 3600 + 60))])
+                         ("ค่าแมทว่าง ไม่ใช่ 85/-127", all(row[4] in ("", None) for row in r.rows if rt(row) > 12 * 3600 + 60))])
 
 # ---------- S11 มี SCD41 (โมดูลเวียน) + CO2 สูง ----------
 p = dict(CAL); p["box.need"] = "15"
@@ -164,7 +168,7 @@ for hold in (15, 45):
 
 # ---------- S13 กดปุ่ม ----------
 r = calibrated("S13_กดปุ่ม", 0.2, ev={"buttons": [3 * 3600 + 17]}).run()
-pb = [p for p in r.posts if abs(p["t_ms"] / 1000 - (3 * 3600 + 17)) < 30]
+pb = [p for p in r.posts if abs(p["t_ms"] / 1000 - 1797292800 - (3 * 3600 + 17)) < 30]
 check("S13 กดปุ่ม", r, [("ส่งทันทีหลังกด < 30 วิ", len(pb) == 1)])
 
 # ---------- S14 secret ผิด ----------

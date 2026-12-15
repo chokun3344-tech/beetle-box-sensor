@@ -29,7 +29,7 @@
     "ok 6/6"
    ]
   },
-  "timestamp_err_s": 3.8511199976783246
+  "timestamp_err_s": 3.8511199752101675
  },
  "S2 RTC เพี้ยน 5%": {
   "PASS": true,
@@ -246,7 +246,7 @@
    "posts": 220,
    "mAh_per_day": 4.5,
    "soc_end": 5.2,
-   "awake_s_per_day": 178.4,
+   "awake_s_per_day": 178.3,
    "vmin": 3.273,
    "brownouts": 0,
    "dead": true,
@@ -331,7 +331,7 @@
    "posts": 8,
    "mAh_per_day": 5.62,
    "soc_end": 99.9,
-   "awake_s_per_day": 296.6,
+   "awake_s_per_day": 296.4,
    "vmin": 4.146,
    "brownouts": 0,
    "dead": false,
@@ -358,7 +358,7 @@
    "posts": 8,
    "mAh_per_day": 5.62,
    "soc_end": 99.9,
-   "awake_s_per_day": 296.6,
+   "awake_s_per_day": 296.4,
    "vmin": 4.146,
    "brownouts": 0,
    "dead": false,
@@ -384,7 +384,7 @@
    "posts": 6,
    "mAh_per_day": 6.58,
    "soc_end": 99.9,
-   "awake_s_per_day": 370.3,
+   "awake_s_per_day": 370.1,
    "vmin": 4.147,
    "brownouts": 0,
    "dead": false,
@@ -411,7 +411,7 @@
    "posts": 5,
    "mAh_per_day": 5.83,
    "soc_end": 100.0,
-   "awake_s_per_day": 343.4,
+   "awake_s_per_day": 343.2,
    "vmin": 4.147,
    "brownouts": 0,
    "dead": false,

@@ -88,7 +88,8 @@ static int begin(int gpio) {
   gpio_set_direction(pin, GPIO_MODE_INPUT_OUTPUT_OD);
   release();
   delayMicroseconds(100);
-  search();
+  static bool found = false;            // ค้นหาอุปกรณ์แค่ครั้งแรกที่เจอ (ROM ไม่เปลี่ยน) — ตื่นรอบต่อไปข้าม search
+  if (!found || count == 0) { search(); found = count > 0; }
   if (count && reset()) {                       // ทุกตัว 11-bit (375 ms) — ไม่เขียน EEPROM
     writeByte(0xCC); writeByte(0x4E); writeByte(0x4B); writeByte(0x46); writeByte(0x5F);
   }
@@ -97,15 +98,18 @@ static int begin(int gpio) {
 static void startConversion() { if (reset()) { writeByte(0xCC); writeByte(0x44); } }
 
 static float readC(int i) {
-  if (i >= count || !reset()) return NAN;
-  writeByte(0x55); for (int k = 0; k < 8; k++) writeByte(rom[i][k]);
-  writeByte(0xBE);
-  uint8_t s[9]; for (int k = 0; k < 9; k++) s[k] = readByte();
-  if (crc(s, 8) != s[8]) return NAN;
-  int16_t raw = (s[1] << 8) | s[0];
-  float t = raw / 16.0f;
-  if (t == 85.0f || t < -55 || t > 125) return NAN;   // 85 = ยังไม่แปลงเสร็จ/ไฟตก
-  return t;
+  for (int attempt = 0; attempt < 2; attempt++) {      // CRC พลาด (สัญญาณรบกวน) → ลองใหม่ 1 ครั้งก่อนยอมแพ้
+    if (i >= count || !reset()) return NAN;
+    writeByte(0x55); for (int k = 0; k < 8; k++) writeByte(rom[i][k]);
+    writeByte(0xBE);
+    uint8_t s[9]; for (int k = 0; k < 9; k++) s[k] = readByte();
+    if (crc(s, 8) != s[8]) continue;
+    int16_t raw = (s[1] << 8) | s[0];
+    float t = raw / 16.0f;
+    if (t == 85.0f || t < -55 || t > 125) return NAN;   // 85 = ยังไม่แปลงเสร็จ/ไฟตก
+    return t;
+  }
+  return NAN;
 }
 static void end() { gpio_reset_pin(pin); gpio_set_direction(pin, GPIO_MODE_INPUT); }
 

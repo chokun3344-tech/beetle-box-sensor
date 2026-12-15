@@ -6,6 +6,7 @@ GS = os.path.join(HERE, "..", "server", "apps_script.gs")
 SECRET = "คำลับเดียวกับใน Apps Script"            # ค่าใน secrets.example.h
 OCV = [(0, 2.90), (2, 3.10), (5, 3.30), (10, 3.42), (20, 3.53), (30, 3.60), (40, 3.65), (50, 3.71), (60, 3.78),
        (70, 3.86), (80, 3.95), (90, 4.05), (100, 4.18)]
+EPOCH = 1797292800                              # เวลาเสมือน→epoch จริง (NTP ซิม); ฝั่ง Apps Script ใช้ epoch เหมือนกัน
 SLEEP_mA = 0.015 + 0.0021 + 0.003 + 0.0005    # XIAO C6 deep sleep (Seeed 15 µA) + ตัวแบ่ง 1M/1M + BMS DW01 ~3 µA + รั่ว FET
 
 
@@ -38,7 +39,7 @@ class Run:
         return e
 
     def run(self):
-        t_true = 0.0; t_dev = 0.0; wake = 0; used = 0.0; boots = []; posts = []
+        t_true = 0.0; t_dev = 0.0; wake = 0; used = 0.0; boots = []; posts = []; epoch_ok = False
         end = self.days * 86400
         serial = self.ev.get("serial", [])
         buttons = sorted(self.ev.get("buttons", []))
@@ -47,7 +48,7 @@ class Run:
             e = self.base_env(t_true)
             ev = {k: f(t_true) for k, f in self.ev.get("dyn", {}).items()}
             soc = self.soc0 - used / self.cap * 100 - (t_true / 86400 / 30) * 2.0      # + self-discharge 2%/เดือน
-            inp = dict(t0_us=t_dev * 1e6, wake=wake, vocv=ocv(soc), seed=self.seed + len(boots), **e, **self.dev, **ev)
+            inp = dict(t0_us=t_dev * 1e6, epoch_ok=int(epoch_ok), wake=wake, vocv=ocv(soc), seed=self.seed + len(boots), **e, **self.dev, **ev)
             with open(os.path.join(self.dir, "in.txt"), "w") as f:
                 f.write("".join(f"{k}={float(v)}\n" for k, v in inp.items()))
             with open(os.path.join(self.dir, "serial.txt"), "w") as f:
@@ -63,14 +64,15 @@ class Run:
                 for l in open(pp):
                     p = json.loads(l)
                     tp = t_true + (p["t_us"] / 1e6 - t_dev)
-                    posts.append(dict(t_ms=int(tp * 1000), note=p["note"], body=p["body"]))
+                    posts.append(dict(t_ms=int((tp + EPOCH) * 1000), note=p["note"], body=p["body"]))
             boots.append(dict(t=t_true, wake=wake, awake=awake, mAs=float(out["mAs"]), soc=soc, vmin=float(out["vmin"]),
                               flags={k[5:]: v for k, v in out.items() if k.startswith("flag_")}, brown=int(out["brownout"]),
                               meas=(wake != 0 or True), env=e))
             used += float(out["mAs"]) / 3600
+            if out.get("ntp") == "1": epoch_ok = True      # ซิงก์ NTP แล้ว RTC จำเวลาจริงข้าม deep sleep
             t_true += awake; t_dev += awake
             if int(out["brownout"]):
-                wake = 0; t_true += 0.2; t_dev = 0.0; continue          # รีเซ็ตไฟตก: RTC หาย เวลาเริ่ม 0
+                wake = 0; t_true += 0.2; t_dev = 0.0; epoch_ok = False; continue          # รีเซ็ตไฟตก: RTC หาย เวลาเริ่ม 0
             sl = float(out["sleep_us"]) / 1e6
             nb = next((b for b in buttons if b > t_true), None)
             cand = []

@@ -228,7 +228,7 @@ static void finish(int code) {
   save_kv(P("dev.txt"), DEV);
   { std::ofstream o(P("out.txt"));
     o << "awake_us=" << SIM.now_us << "\nmAs=" << SIM.mAs << "\nsleep_us=" << sleep_timer_us << "\next1=" << ext1
-      << "\nbrownout=" << SIM.brownout << "\nvmin=" << SIM.vmin << "\nposts=" << SIM.posts << "\ncode=" << code << "\n";
+      << "\nbrownout=" << SIM.brownout << "\nvmin=" << SIM.vmin << "\nposts=" << SIM.posts << "\ncode=" << code << "\nntp=" << (SIM.ntp_on ? 1 : 0) << "\n";
     for (auto& [k, v] : FLAGS) o << "flag_" << k << "=" << v << "\n"; }
   { std::ofstream s(P("serial.log"), std::ios::app); s << SIM.serial_out; }
   std::_Exit(0);
@@ -264,10 +264,10 @@ int HTTPClient::POST(const String& body) {
     std::ofstream f(P("posts.jsonl"), std::ios::app);
     f << "{\"t_us\":" << (long long)(SIM.t0_us + SIM.now_us) << ",\"note\":\"" << note << "\",\"body\":" << body.s << "}\n"; SIM.posts++; };
   switch (SIM.http_mode) {
-    case 0: SIM.advance(SIM.http_s * 1e6); rec("ok"); return 302;
-    case 1: SIM.advance(SIM.http_s * 1e6); rec("ok"); return 200;
+    case 0: SIM.advance(SIM.http_s * 1e6); rec("ok"); resp = "ok"; return 200;   // HTTPC_FORCE_FOLLOW_REDIRECTS: ESP32 ตามเด้งแล้วได้ 200 สุดท้าย
+    case 1: SIM.advance(SIM.http_s * 1e6); rec("ok"); resp = "ok"; return 200;
     case 2: SIM.advance(8e6); return -11;
-    case 3: SIM.advance(SIM.http_s * 1e6); return 500;
+    case 3: SIM.advance(SIM.http_s * 1e6); resp = ""; return 500;
     case 4: SIM.advance(8e6); rec("lost_response"); return -11;
   }
   return -1;
@@ -279,7 +279,7 @@ int main(int argc, char** argv) {
   SIM.dir = argc > 1 ? argv[1] : ".";
   auto in = kv(P("in.txt"));
   auto g = [&](const char* k, double d) { return in.count(k) ? std::stod(in[k]) : d; };
-  SIM.t0_us = g("t0_us", 0); SIM.wake = (int)g("wake", 0); SIM.vocv = g("vocv", 3.9); SIM.rint = g("rint", 0.08);
+  SIM.t0_us = g("t0_us", 0); SIM.epoch_ok = g("epoch_ok", 0) != 0; SIM.wake = (int)g("wake", 0); SIM.vocv = g("vocv", 3.9); SIM.rint = g("rint", 0.08);
   SIM.airT = g("airT", 25); SIM.rh = g("rh", 85); SIM.matT = g("matT", 25); SIM.matT2 = g("matT2", 24); SIM.moist = g("moist", 0.5);
   SIM.lux = g("lux", 3); SIM.co2 = g("co2", 600);
   SIM.has_sht = g("has_sht", 1); SIM.has_ds = g("has_ds", 1); SIM.has_ds2 = g("has_ds2", 0); SIM.has_moist = g("has_moist", 1);
