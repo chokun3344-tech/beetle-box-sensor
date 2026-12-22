@@ -257,7 +257,7 @@ struct WiFiSim {
   int8_t RSSI() { return -67; }
 };
 extern WiFiSim WiFi;
-struct WiFiClientSecure { void setInsecure() {} };
+struct WiFiClientSecure { void setCACert(const char*) {} int lastError(char* b, size_t n) { if (n) b[0] = 0; return 0; } };   // ซิมไม่จำลอง TLS
 #define HTTPC_STRICT_FOLLOW_REDIRECTS 1
 #define HTTPC_FORCE_FOLLOW_REDIRECTS 2
 struct HTTPClient {

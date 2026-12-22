@@ -13,6 +13,7 @@
 #include "driver/gpio.h"
 #include "config.h"
 #include "ds18.h"
+#include "google_roots.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -301,12 +302,16 @@ bool upload() {
   j += "]}";
   if (nSkip) Serial.printf("แถวที่วัดก่อนซิงก์เวลา %d แถว: ใช้ age 0\n", nSkip);
 
-  WiFiClientSecure cli; cli.setInsecure();
+  WiFiClientSecure cli; cli.setCACert(GOOGLE_ROOTS);           // ตรวจใบรับรอง (ต้องซิงก์ NTP ก่อน — ทำแล้วข้างบน) ไม่ผ่าน = ไม่ส่ง SECRET
   HTTPClient http; http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);   // 302 → GET ไปรับผล (ไม่ POST ซ้ำ)
   http.setTimeout(8000);
   http.begin(cli, SCRIPT_URL); http.addHeader("Content-Type", "application/json");
   int code = http.POST(j);
   String resp = (code > 0) ? http.getString() : String();   // ต้องได้ "ok ..." จาก Apps Script จึงถือว่าส่งแล้ว
+  if (code < 0) {                                            // ต่อไม่ติด: แยกให้ออกว่าเน็ต/TLS (ข้อมูลยังอยู่ในบัฟเฟอร์ ส่งใหม่รอบหน้า)
+    char e[96] = ""; int te = cli.lastError(e, sizeof(e));
+    if (te) Serial.printf("TLS ผิดพลาด %d: %s\n", te, e);
+  }
   http.end();
   WiFi.disconnect(true); WiFi.mode(WIFI_OFF);
   bool ok = (code == 200) && resp.startsWith("ok");          // HTTP 200 แต่ body เป็นหน้า error = ไม่สำเร็จ (ไม่ล้างบัฟเฟอร์)

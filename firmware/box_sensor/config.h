@@ -3,7 +3,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FW_VERSION "box-1.1"
+#define FW_VERSION "box-1.2"
 
 // ---- ขา (XIAO ESP32C6) ----
 #define PIN_BAT      0    // D0/A0  แบ่งแรงดันแบต 1M/1M + 100nF

@@ -12,11 +12,11 @@ NET = {"D0": "ADC_BAT", "D1": "MOIST", "D2": "BTN", "D3": "DQ", "D4": "SDA", "D5
 PARTS = {
     "XIAO": [(i + 1, 1, NET.get(p), p) for i, p in enumerate(XIAO_D)] + [(i + 1, 7, NET.get(p), p) for i, p in enumerate(XIAO_P)],
     "Q1 AO3401 (บอร์ดแปลง SOT-23 ตั้ง)": [(9, 5, "GATE", "G"), (9, 6, "3V3", "S"), (9, 7, "3V3S", "D")],
-    "R1 1M": [(8, 2, "VBAT", "a"), (8, 1, "ADC_BAT", "b")],
-    "R2 1M": [(9, 1, "ADC_BAT", "a"), (9, 2, "GND", "b")],
+    "R1 1M": [(8, 2, "VBAT", "a"), (9, 2, "ADC_BAT", "b")],
+    "R2 1M": [(8, 1, "ADC_BAT", "a"), (9, 1, "GND", "b")],
     "C1 100nF": [(10, 1, "ADC_BAT", "a"), (10, 2, "GND", "b")],
-    "R4 1k": [(8, 3, "GATE_MCU", "a"), (8, 4, "GATE", "b")],
-    "R3 100k": [(8, 5, "GATE", "a"), (8, 6, "3V3", "b")],
+    "R4 1k": [(8, 4, "GATE_MCU", "a"), (8, 5, "GATE", "b")],
+    "R3 100k": [(8, 6, "GATE", "a"), (8, 7, "3V3", "b")],
     "R5 100k": [(9, 3, "BTN", "a"), (9, 4, "3V3", "b")],
     "R6 4.7k": [(10, 6, "3V3S", "a"), (11, 6, "DQ", "b")],
     "C2 10µF MLCC": [(10, 7, "3V3S", "a"), (11, 7, "GND", "b")],
@@ -77,6 +77,17 @@ for n, h in nets.items():
         if abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 and any(a in [(x[0], x[1]) for x in PARTS[k]] and b in [(x[0], x[1]) for x in PARTS[k]] for k in PARTS):
             pass
         wires.append((n, a, b)); done.append(b); rest.remove(b)
+# สายไขว้กัน (บนแผ่นเดียวกัน ต้องหุ้มฉนวน/จัดเส้นใหม่) — ตรวจเส้นตรงระหว่างรู
+def _cross(p1, p2, p3, p4):
+    def o(a, b, c): return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if len({p1, p2, p3, p4}) < 4: return False          # ใช้รูร่วมกัน = ไม่นับ
+    d1, d2, d3, d4 = o(p3, p4, p1), o(p3, p4, p2), o(p1, p2, p3), o(p1, p2, p4)
+    return d1 * d2 < 0 and d3 * d4 < 0
+crossings = []
+for i in range(len(wires)):
+    for j in range(i + 1, len(wires)):
+        (_, a1, b1), (_, a2, b2) = wires[i], wires[j]
+        if _cross(a1, b1, a2, b2): crossings.append(f"{wires[i][0]} x {wires[j][0]}: {a1}-{b1} / {a2}-{b2}")
 COL = {"GND": (0.1, 0.1, 0.1), "3V3": (0.85, 0.1, 0.1), "3V3S": (0.95, 0.45, 0.0), "VBAT": (0.75, 0.0, 0.5),
        "ADC_BAT": (0.5, 0.3, 0.8), "GATE": (0.2, 0.6, 0.2), "GATE_MCU": (0.1, 0.45, 0.1), "SDA": (0.1, 0.4, 0.9),
        "SCL": (0.0, 0.7, 0.8), "MOIST": (0.6, 0.45, 0.1), "DQ": (0.9, 0.75, 0.0), "BTN": (0.95, 0.4, 0.7)}
@@ -126,6 +137,7 @@ if __name__ == "__main__":
     draw(f"{out}/แผ่นปริ้นต์LUX_ด้านบน.png", "LUX 13×7 ด้านบน — คอลัมน์ 1 = ฝั่ง USB-C, แถว 1 = ฝั่ง D0..D6")
     draw(f"{out}/แผ่นปริ้นต์LUX_ด้านล่าง.png", "LUX ด้านล่าง: สายหุ้มฉนวนจุดต่อจุด (กลับซ้ายขวาแล้ว = ตรงตอนพลิกบอร์ด)", under=True)
     rep = {"errors": errs, "parts": {k: [(c, r, n, p) for c, r, n, p in v] for k, v in PARTS.items()},
-           "wires": [f"{n}: ({a[0]},{a[1]}) → ({b[0]},{b[1]})" for n, a, b in wires]}
+           "wires": [f"{n}: ({a[0]},{a[1]}) → ({b[0]},{b[1]})" for n, a, b in wires], "crossings": crossings}
+    print("สายไขว้:", len(crossings), crossings[:5])
     json.dump(rep, open(f"{out}/perfboard_lux.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print("ERRORS:", errs or "ไม่มี", "|", len(wires), "เส้น")

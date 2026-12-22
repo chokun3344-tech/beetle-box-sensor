@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>คู่มือต่อแบต 18650 + BMS — MatSence LUX</title>
+<style>
+@page{size:A4;margin:13mm}
+body{font:14px/1.5 "Leelawadee UI","Sarabun","Loma","Noto Sans Thai",sans-serif;color:#1c1c1c;max-width:820px;margin:auto;padding:16px;background:#fff}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:18px 0 6px;border-bottom:2px solid #b08d4a;padding-bottom:3px;break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3eee3}
+h3{font-size:15px;margin:10px 0 4px;break-after:avoid}li{margin:3px 0!important}
+tr,li,.box{break-inside:avoid}li{margin:5px 0}.box{border-left:5px solid #c62828;background:#fdeeee;padding:8px 12px;margin:10px 0}.ok{border-color:#2e7d32;background:#eef7ee}
+svg{width:100%;height:auto;break-inside:avoid}.s{color:#666;font-size:13px}ol.c,ul.c{list-style:none;padding-left:0}.c>li:before{content:"☐ ";font-size:18px}
+</style></head><body>
+<h1>ต่อแบต 18650 + BMS ให้ MatSence LUX</h1>
+<p class="s">22 ธ.ค. 2026 · ใช้กับ Seeed XIAO ESP32C6 เท่านั้น · ยังไม่ได้ประกอบของจริง ทุกด่านจึงมีค่าที่ต้องวัดก่อนไปต่อ</p>
+
+<div class="box"><b>กฎ 5 ข้อ</b>
+<ol><li>บัดกรีทุกจุดตอน<b>ไม่มีถ่านในเครื่อง</b> ห้ามบัดกรีบนตัวถ่าน</li>
+<li><b>B− ห้ามแตะ GND</b> (GND = P− = BAT− = เปลือก USB) แตะกันเมื่อไร BMS หมดหน้าที่ทันที</li>
+<li>ถ่านกลับขั้ว = พัง ดาต้าชีต BMS ไม่ได้ระบุว่ากันกลับขั้ว ติดป้าย <b>＋ เข้าหาปุ่ม/USB</b> ไว้ในปลอก</li>
+<li>ถ้าเป็น <b>ESP32-C6 SuperMini หยุดตรงนี้</b> ยังไม่ยืนยันว่ามีวงจรชาร์จ ห้ามต่อแบต</li>
+<li>วัดไม่ตรงค่าในด่านไหน หยุดด่านนั้น เอาถ่านออก</li></ol></div>
+
+<h2>1. ผังวงจร</h2>
+<svg viewBox="0 0 800 330" font-family="Leelawadee UI,Sarabun,Loma,Noto Sans Thai,sans-serif" font-size="14">
+<g fill="none" stroke-width="4"><path d="M130 90H190M270 90H350" stroke="#d32f2f"/><path d="M130 230H350" stroke="#111"/><path d="M490 90H620" stroke="#d32f2f"/><path d="M490 230H620" stroke="#1565c0"/></g>
+<rect x="20" y="60" width="110" height="200" rx="10" fill="#2a90ad"/><text x="75" y="95" text-anchor="middle" fill="#fff" font-size="20">＋</text><text x="75" y="165" text-anchor="middle" fill="#fff">18650</text><text x="75" y="237" text-anchor="middle" fill="#fff" font-size="20">−</text>
+<rect x="190" y="72" width="80" height="36" rx="6" fill="#ffe0a3" stroke="#a06a00"/><text x="230" y="95" text-anchor="middle">PTC 1.1 A</text>
+<rect x="350" y="60" width="140" height="200" rx="8" fill="#22458a"/><text x="420" y="150" text-anchor="middle" fill="#fff">BMS 1S</text><text x="420" y="172" text-anchor="middle" fill="#fff">DW01 + 8205</text>
+<g fill="#fff"><text x="360" y="95">B+</text><text x="360" y="235">B−</text><text x="458" y="95">P+</text><text x="458" y="235">P−</text></g>
+<rect x="620" y="60" width="160" height="200" rx="8" fill="#222"/><g fill="#fff"><text x="630" y="95">BAT+ (ฝั่ง D5)</text><text x="630" y="235">BAT− (ฝั่ง D8)</text><text x="700" y="150" text-anchor="middle">XIAO ESP32C6</text><text x="700" y="172" text-anchor="middle">ชาร์จผ่าน USB-C</text></g>
+<text x="555" y="80" text-anchor="middle">รู (3,3)</text><text x="555" y="220" text-anchor="middle">รู (3,4) = GND</text><text x="240" y="220" text-anchor="middle">แถบนิกเกิล + สาย</text>
+<path d="M300 245V285H690V262" fill="none" stroke="#c62828" stroke-width="2" stroke-dasharray="6 5"/><text x="495" y="305" text-anchor="middle" fill="#c62828">ห้ามเชื่อม B− กับ GND</text>
+</svg>
+<p>XIAO ชาร์จเอง: ชิป SGM40567 ตัดที่ 4.20 V กระแส ~120 mA ถ่าน 2600 mAh ใช้ราว 22–25 ชม. · 3600 mAh ราว 30+ ชม. ส่วน BMS เป็นชั้นสำรอง ตัดที่ 4.28 V / 2.40 V เฟิร์มแวร์เตือนที่ 3.45 V และหยุดที่ 3.30 V ก่อนถึง BMS</p>
+
+<h2>2. ของที่ต้องเช็ค/เพิ่ม</h2>
+<ul class="c"><li>18650 ของแท้ หัวแบน ยาว ≤65.5 มม. วัดได้ 3.0–4.2 V (ต่ำกว่า 2.5 V ห้ามใช้)</li>
+<li>BMS 1S <b>แบบแถบ</b> กว้าง ≤4.5 ยาว ≤30 หนารวมชิ้นส่วน ≤2 มม. มีตัวพิมพ์ B+ B− P+ P− (ช่องใน CAD เท่านี้)</li>
+<li>แถบนิกเกิล 0.15 × 2 มม. ยาว ~80 มม.</li>
+<li><b>เพิ่ม:</b> PTC (ฟิวส์คืนตัว) hold ~1.1 A 1 ตัว กันลัดวงจรช่วงก่อนถึง BMS</li>
+<li>เทป Kapton, ท่อหด, สาย AWG 26–28 แดง/ดำ/น้ำเงิน, มัลติมิเตอร์, รางถ่าน (ใช้เทสก่อนแกะสปริง)</li></ul>
+
+<h2>3. ทางเดินสายในแคปซูล (ไม่ต้องแก้ชิ้นพิมพ์)</h2>
+<p>ใน CAD แผ่นวงจรวางบนรางเต็มความยาว ช่องล่าง (BMS) กับช่องบนเลยต่อกันไม่ได้ ท้ายแผ่นห่างผนังแค่ 0.3 มม. ใช้รูว่างบนแผ่นแทน:</p>
+<table><tr><th>สาย</th><th>ทาง</th></tr>
+<tr><td><b>B+</b> แดง</td><td>แผ่นขั้ว ＋ กลางผนังกั้น (Ø ≤6 มม. นูนพ้นผนัง ~0.3 มม.) → PTC ด้านหลังแผ่นขั้ว → ลงรู <b>(13,6)</b> → BMS B+</td></tr>
+<tr><td><b>B−</b> ดำ</td><td>แถบนิกเกิลในร่องบนของปลอก → ช่องบนของผนังกั้น → ต่อสาย → ลงรู <b>(13,2)</b> → BMS B−</td></tr>
+<tr><td><b>P+</b> แดง</td><td>BMS P+ → รู (3,3) จากใต้แผ่น → BAT+ ของ XIAO → เดินต่อไป (8,2)</td></tr>
+<tr><td><b>P−</b> น้ำเงิน</td><td>BMS P− → รู (3,4) จากใต้แผ่น → BAT− ของ XIAO → GND ของแผ่น</td></tr></table>
+<p>รู (13,6) และ (13,2) ว่างในผังบัดกรี คว้านเป็น Ø1.6 มม. ขูดทองแดงรอบรูออก สวมท่อหดช่วงที่สายลอดรู</p>
+<div class="box"><b>2 จุดที่แบบเดิมพลาดได้</b><br>
+• <b>ไม่ใช้รูสายล่างของผนังกั้นกับ B+</b> เพราะสายบวกจะพาดผ่านขอบถ่านฝั่งบวก ซึ่งเป็นขั้วลบ เสี่ยงลัดตรงก่อนถึง BMS<br>
+• <b>ขั้วลบยังไม่ถึงกัน:</b> ในแบบ แถบนิกเกิลจบที่ปลายปลอก ห่างท้ายถ่าน 12.4 มม. ต้องปล่อยแถบเลยปลอกออกไป แล้วพับทับก้นถ่าน ~8 มม. ให้สปริงในฝากดไว้</div>
+
+<h2>4. ลำดับต่อ</h2>
+<h3>ด่าน A — เทสแยกชิ้น (ยังไม่บัดกรีลงแผ่น)</h3>
+<ol class="c"><li>เสียบ USB เข้า XIAO เปล่า: คอมเห็นพอร์ต ไฟแดงติดแล้วดับเองใน ~30 วินาที</li>
+<li>บัดกรีสายสั้นที่ BMS ทั้ง 4 ขา หุ้มปลายทุกเส้น</li>
+<li>ต่อรางถ่านที่<b>ไม่มีถ่าน</b>: ลบ → B− ก่อน แล้วบวก → B+</li>
+<li>ใส่ถ่าน วัด P+ เทียบ P−: ต้องเท่าแรงดันถ่าน (ต่างไม่เกิน 0.05 V) และเป็นบวก</li>
+<li>ถ้าได้ 0 V: BMS อาจค้างโหมดตัด เอาถ่านออก ใส่ใหม่ ยังไม่ได้ = ไม่ใช้บอร์ดนั้น</li>
+<li>เอาถ่านออก ถอดราง</li></ol>
+<h3>ด่าน B — บัดกรี (ไม่มีถ่าน ไม่เสียบ USB)</h3>
+<ol class="c"><li>สาย BAT+ / BAT− ใต้ XIAO ก่อนเสียบลง header: <b>บวกฝั่ง D5 · ลบฝั่ง D8</b> วัดซ้ำว่า BAT− ต่อถึงขา GND</li>
+<li>ลงสายเข้ารู (3,3) / (3,4) แล้วบัดกรี header XIAO</li>
+<li>P− → (3,4) แล้ว P+ → (3,3)</li>
+<li>B− → แถบนิกเกิล แล้ว B+ → PTC → แผ่นขั้ว ＋ (เป็นจุดสุดท้าย)</li>
+<li>พัน Kapton รอบ BMS ทั้งแผ่น (ช่องว่างถึงสายใต้แผ่นแค่ ~0.3 มม.) และแถบนิกเกิลช่วงผ่านผนังกั้น</li></ol>
+<h3>ด่าน C — วัดก่อนใส่ถ่าน (โหมดเสียงต่อเนื่อง)</h3>
+<table><tr><th>วัดระหว่าง</th><th>ต้องได้</th></tr>
+<tr><td>แผ่นขั้ว ＋ ↔ แถบขั้วลบ</td><td>ไม่ดัง</td></tr><tr><td>B− ↔ GND (เปลือก USB)</td><td>ไม่ดัง</td></tr><tr><td>P+ ↔ P−</td><td>ไม่ดังค้าง (ดังแวบแรกได้ เป็น C ชาร์จ)</td></tr>
+<tr><td>แผ่นขั้ว ＋ ↔ BAT+</td><td>ดัง (ผ่าน PTC)</td></tr><tr><td>P− ↔ เปลือก USB</td><td>ดัง</td></tr></table>
+<h3>ด่าน D — ใส่ถ่านครั้งแรก (ไม่เสียบ USB)</h3>
+<ol class="c"><li>ใส่ถ่าน ＋ เข้าหาปุ่ม พับแถบทับก้นถ่าน ขันฝา ดูว่าแถบไม่บิดตามสปริง</li>
+<li>จับตัวเครื่อง 2 นาที อุ่นผิดปกติ/มีกลิ่น = เอาถ่านออกทันที</li>
+<li>เปิดฝา เอาถ่านออก ดูรอยไหม้และรอยถลอกที่ Kapton แล้วใส่กลับ</li></ol>
+<h3>ด่าน E — ชาร์จครั้งแรก</h3>
+<ol class="c"><li>วางบนพื้นกระเบื้อง/จานเซรามิก ห่างแมทและกล่องด้วง ใช้หัวชาร์จ 5 V มาตรฐาน</li>
+<li>ถ่านต่อถึงและกำลังชาร์จ = ไฟแดงบน XIAO <b>กะพริบ</b> · เต็ม = <b>ดับ</b> (ดูตอนเลื่อนชุดในออกมา)</li>
+<li>เฝ้าชั่วโมงแรก จับทุก 15 นาที แค่อุ่นมือได้ ร้อนจนจับไม่สบาย = ถอด USB</li>
+<li>อย่าชาร์จข้ามคืนหรือไม่มีคนอยู่ จนกว่าจะผ่านครบรอบแรก แบ่งชาร์จหลายวันได้</li>
+<li>เต็มแล้ววัดที่ถ่าน: 4.15–4.20 V · <b>เกิน 4.25 V = เลิกใช้บอร์ดนั้น</b></li>
+<li>พิมพ์ <code>bat 4.18</code> (ใส่ค่าที่วัดจริง) ทาง USB เพื่อคาลิเบรตแรงดันในเฟิร์มแวร์</li></ol>
+<div class="box ok"><b>ใช้งานประจำ:</b> ชาร์จเมื่อชีตขึ้น "แบตต่ำ" · ถอด USB ก่อนเปิดฝาเปลี่ยนถ่าน · ปลอกถ่านขาด/บุบ/บวม ทิ้งจุดรับแบตเตอรี่</div>
+
+<h2>5. ไฟส้ม/แดง (D6/D7): ไม่ต้องเพิ่ม</h2>
+<p>XIAO มีครบบนบอร์ดแล้ว: ส้ม = สถานะ (GPIO15 เฟิร์มแวร์ใช้อยู่) แดง = ชาร์จ จึงไม่ต้องขยายแผ่น 13×7 แต่ตัวถังรุ่นล็อก<b>ไม่มีรูแสง</b> จากข้างนอกจะไม่เห็นไฟ ดูแรงดันแบตในชีตแทน ถ้าอยากเห็นไฟ เจาะ Ø2.1 สองรูด้านปุ่ม ห่างหน้า USB 7.1 มม. เยื้องกลางข้างละ 5.8 มม.</p>
+
+<h2>ที่มา</h2><p class="s">Seeed wiki (ขั้ว BAT, พฤติกรรมไฟแดง) wiki.seeedstudio.com/xiao_esp32c6_getting_started · ผังวงจร XIAO ESP32C6 (SGM40567-4.2, 120 mA) · ดาต้าชีต DW01A Rev 3.0 (4.28 / 2.40 V) · make_lux.py, perfboard_lux.py, lux_body.stl ในเครื่อง<br>มีรายงานในฟอรัม Seeed ว่า XIAO ESP32C6 เสียระหว่างชาร์จ 2 บอร์ด ไม่มีข้อสรุปสาเหตุ จึงให้เฝ้ารอบแรก</p>
+</body></html>
