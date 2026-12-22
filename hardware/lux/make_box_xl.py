@@ -33,14 +33,18 @@ def body():
     fl = slab(round_cs(rr(tl + 2 * fo, tw + 2 * fo, tr + fo), 0.8), f0, f1)
     # ขอรับตัวล็อค (ปุ่มนูนบนแถบ)
     lugs = []
+    # lug เริ่มที่ 1 มม. ใต้ขอบแถบ (ขอบแถบ = (ด้าน−3+2·bo)/2) ให้ต่อกับตัวกล่อง ไม่ลอย
+    band_y = (tw - 3 + 2 * bo) / 2; band_x = (tl - 3 + 2 * bo) / 2
     for ax, pos, s in P["latches"]:
         if ax == "x":
-            y = s * (tw / 2 + bo); lugs.append(box(pos - 16, pos + 16, min(y, y + s * 3.2), max(y, y + s * 3.2), 161, 165))
+            y = s * (band_y - 1.0); lugs.append(box(pos - 16, pos + 16, min(y, y + s * 3.2), max(y, y + s * 3.2), 161, 165))
         else:
-            x = s * (tl / 2 + bo); lugs.append(box(min(x, x + s * 3.2), max(x, x + s * 3.2), pos - 16, pos + 16, 161, 165))
+            x = s * (band_x - 1.0); lugs.append(box(min(x, x + s * 3.2), max(x, x + s * 3.2), pos - 16, pos + 16, 161, 165))
     m = union([outer, band, fl] + lugs) - inner
     # ซี่เสริมก้น (เหมือนกล่องจริง: วงขอบรองพื้นเว้า 1 มม.)
     m = m - slab(rr(bl - 40, bw - 40, br), -0.1, 1.0)
+    # รูสาย Ø6 บนผนังสั้น +X (ทางสายจากแคปซูลไปแท่น) — พิกัดประมาณจาก render_lux.mount_matrix: y≈-29.5, z≈135 ต้องยืนยันตอนติดตั้ง
+    m = m - cylx(-29.5, 135.0, 3.0, 178.0, 192.0, 64)
     return m
 
 def lid():
@@ -90,7 +94,7 @@ def latches():
         # หมุนให้แผ่นตั้งชิดผนัง
         if ax == "x":
             m = plate.rotate((90, 0, 0)) if s < 0 else plate.rotate((90, 0, 180))
-            y = s * (P["L"] and P["W"] / 2 + 0.3)
+            y = s * (P["W"] / 2 + 0.3)
             m = m.translate((pos, y, zt - lh / 2))
         else:
             m = plate.rotate((90, 0, 90 if s > 0 else -90))
@@ -100,20 +104,37 @@ def latches():
     return union(out)
 
 def mesh_panel():
+    # ตาข่ายจริง: แผ่น 0.6 มม. เจาะรูช่อง 3.6 มม. เว้นสันละ 1.4 มม. (พื้นที่เปิด ~52%) ในกรอบ 100×100
     mw, mh, mx, my = P["mesh"]; top_z = P["lid_skirt"][1] - P["ridge_h"]
-    return slab(rr(mw + 6, mh + 6, 7), top_z - P["lid_top"] - 0.6, top_z - P["lid_top"]).translate((mx, my, 0))
+    z0, z1 = top_z - P["lid_top"] - 0.6, top_z - P["lid_top"]
+    plate = slab(rr(mw + 6, mh + 6, 7), z0, z1)
+    hole, pitch = 3.6, 5.0
+    n = int(mw // pitch)
+    holes = []
+    for i in range(n):
+        for j in range(int(mh // pitch)):
+            hx = -mw / 2 + pitch / 2 + i * pitch; hy = -mh / 2 + pitch / 2 + j * pitch
+            holes.append(box(hx - hole / 2, hx + hole / 2, hy - hole / 2, hy + hole / 2, z0 - 1, z1 + 1))
+    m = plate - union(holes)
+    return m.translate((mx, my, 0))
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "stl"; os.makedirs(out, exist_ok=True)
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "stl")
+    os.makedirs(out, exist_ok=True)
     parts = dict(box_body=body(), box_lid=lid(), box_handle=handle(), box_handle_caps=handle_caps(), box_latches=latches(), box_mesh=mesh_panel())
-    rep = {"params": P, "parts": {}}
+    rep = {"params": P, "parts": {}, "components": {}}
     for k, m in parts.items():
         n = save_stl(m, f"{out}/{k}.stl"); rep["parts"][k] = dict(info(m), tris=n)
+        rep["components"][k] = len(m.decompose())
+    # ตัวถัง/ฝา/ตาข่าย/หูหิ้ว ต้องเป็นชิ้นเดียว (ไม่มีชิ้นลอย) — ตัวล็อคแยกชิ้นได้ตามที่ออกแบบ (6 ชิ้น)
+    for k in ("box_body", "box_lid", "box_mesh", "box_handle"):
+        assert rep["components"][k] == 1, f"{k} มี {rep['components'][k]} ชิ้นแยกกัน (ชิ้นลอย)"
+    assert rep["components"]["box_latches"] == len(P["latches"]), "จำนวนตัวล็อคไม่ตรง"
     # ตรวจ: ฝาครอบตัวกล่องโดยไม่ชน, ภายนอกรวม = 380×280×200
     allm = union(list(parts.values()))
     rep["overall_bbox"] = [round(v, 1) for v in allm.bounding_box()]
     rep["lid_body_overlap_cm3"] = round((parts["box_body"] ^ parts["box_lid"]).volume() / 1000, 3)
     rep["latch_body_overlap_cm3"] = round((parts["box_body"] ^ parts["box_latches"]).volume() / 1000, 3)
     rep["inner_volume_L"] = round((hull(slab(rr(352 - 4.4, 252 - 4.4, 22), 2.6, 2.61), slab(rr(370 - 4.4, 270 - 4.4, 28), 176, 176.01))).volume() / 1e6, 1)
-    json.dump(rep, open(f"{out}/box_check.json", "w"), indent=1, ensure_ascii=False)
+    with open(f"{out}/box_check.json", "w", encoding="utf-8") as f: json.dump(rep, f, indent=1, ensure_ascii=False)
     print(json.dumps({k: v for k, v in rep.items() if k != "params"}, indent=1, ensure_ascii=False))

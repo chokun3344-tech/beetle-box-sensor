@@ -6,8 +6,9 @@ import numpy as np
 from manifold3d import CrossSection, Manifold
 from matplotlib.path import Path as MPath
 from m3util import *
+import lux_params as LP
 
-R, BORE = 15.0, 13.0
+R, BORE = LP.R, LP.BORE
 P = dict(
     R=R, bore=BORE, face=1.6, nose_r=13.4, nose_bore=10.5, nose_len=3.2,
     zb=-5.08,                                   # ผิวบนแผ่นปริ้นต์ (USB-C อยู่กลางหน้า)
@@ -15,7 +16,7 @@ P = dict(
     xiao_x0=2.7, sled=(3.4, 38.0), bulk=(38.0, 39.6), tab=0.4,
     cell_d=18.6, cell_len=65.5,                 # Vapcell INR18650 (ซองใหญ่สุด)
     spring=2.0, cup_floor=1.6, head_len=9.0, thread=(1.5, 7.0, 0.6),   # pitch, ยาว, ลึก
-    sleeve_r=12.85, rib_r=9.55,
+    sleeve_r=LP.SLEEVE_R, rib_r=9.55,
     btn_x=None, led=(7.1, 5.8), cable=(26.5, 3.0, 2.3),
     cradle=(20.0, 92.0, -22.0), mag=(40.0, 80.0), wall=2.2,
 )
@@ -26,6 +27,9 @@ X_CELL1 = X_CELL0 + P["cell_len"]
 X_REAR = X_CELL1 + P["spring"] + P["cup_floor"]        # ท้ายฝา
 LB = X_REAR - P["head_len"]                             # ท้ายตัวถัง
 P.update(cell=(X_CELL0, X_CELL1), rear=X_REAR, LB=LB)
+# กันค่าซ้ำเพี้ยน: lux_params.py (ใช้ร่วมกับ render_lux.py) ต้องตรงกับค่าที่คำนวณที่นี่
+assert all(round(a, 6) == round(b, 6) for a, b in [(LP.CELL0, X_CELL0), (LP.CELL1, X_CELL1), (LP.X_REAR, X_REAR), (LP.LB, LB)]), "lux_params ไม่ตรง make_lux"
+assert abs(P["Xc"](1) - LP.XC(1)) < 1e-9 and abs(P["Xc"](13) - LP.XC(13)) < 1e-9, "XC ไม่ตรง lux_params"
 
 def ax(m):            # ของหมุนรอบแกน Z → แกน X
     return m.rotate((0, 90, 0))
@@ -41,7 +45,7 @@ def stadium_yz(wy, hz, x0, x1, cy=0.0, cz=0.0):
 # ---------------- เกลียว ----------------
 def thread(r_min, r_maj, pitch, x0, x1, left=False):
     xr = LB - 12.0                                              # จุดอ้างอิงเฟสเดียวกัน
-    full = _thread(r_min, r_maj, pitch, xr, LB + 2.0)
+    full = _thread(r_min, r_maj, pitch, xr, LB + 2.0, left)
     return full ^ box(x0, x1, -20, 20, -20, 20)
 
 def _thread(r_min, r_maj, pitch, x0, x1, left=False):
@@ -65,9 +69,6 @@ def body():
     m = m - thread(BORE - 0.15, BORE + td, pitch, LB - tl - 0.2, LB + 0.5)            # เกลียวใน
     m = m - stadium_yz(12.8, 7.0, -1, 0.6)                                            # แอ่งรับหัวปลั๊ก USB-C
     m = m - stadium_yz(9.4, 3.8, -1, f + 1)                                            # ช่อง USB-C
-    lx, ly = P["led"]
-    for s in (-1, 1):
-        m = m - cylz(lx, s * ly, 1.05, 5, 17, 32)                                      # ท่อแสง LED ×2
     bx = P["btn_x"]
     m = m - cylz(bx, 0, 3.65, 13.6, 17, 64) - cylz(bx, 0, 1.85, 9, 17, 32)              # ปุ่ม
     cx, cy, cr = P["cable"]
@@ -75,10 +76,17 @@ def body():
     m = m - wordmark(0.35)
     return m
 
+FONT_CANDIDATES = [os.environ.get("LUX_FONT", ""), os.path.join(os.path.dirname(os.path.abspath(__file__)), "Loma-Bold.otf"),
+                   "/usr/share/fonts/opentype/tlwg/Loma-Bold.otf", "C:/Windows/Fonts/Loma-Bold.otf", "C:/Windows/Fonts/Loma-Bold.ttf"]
+def _font():
+    for p in FONT_CANDIDATES:
+        if p and os.path.exists(p): return p
+    raise FileNotFoundError("ไม่พบฟอนต์ Loma-Bold: ตั้ง env LUX_FONT=<path> หรือวาง Loma-Bold.otf ไว้ในโฟลเดอร์ LUX")
+
 def wordmark(depth, h=3.6, x_mid=64.0):
     from matplotlib.textpath import TextPath
     from matplotlib.font_manager import FontProperties
-    fp = FontProperties(fname="/usr/share/fonts/opentype/tlwg/Loma-Bold.otf")
+    fp = FontProperties(fname=_font())
     tp = TextPath((0, 0), "ด้วงเด็กวิศวะ", size=10, prop=fp); e = tp.get_extents()
     s = h / (e.y1 - e.y0)
     polys = [[((x - (e.x0 + e.x1) / 2) * s, (y - (e.y0 + e.y1) / 2) * s) for x, y in p] for p in tp.to_polygons()]
@@ -109,8 +117,6 @@ def cap():
     m = rev(pts)
     m = m + thread(11.9, BORE + td - 0.2, pitch, x0 + 0.6, LB - 0.2)
     m = m - cylx(0, 0, rin, x0 - 1, X_CELL1 + P["spring"], 96)
-    # ร่องโอริงหน้า (face seal 27×1) บนบ่าหัวฝา
-    m = m - rev([(13.35, LB - 0.1), (14.65, LB - 0.1), (14.65, LB + 0.75), (13.35, LB + 0.75)])
     # ร่องจับ 30 เส้น (แคปซูลยาวกลางหัวฝา)
     cut = []
     for i in range(30):
@@ -170,7 +176,6 @@ def sleeve():
     cs = ring + union_cs(ribs)
     cs = cs - CrossSection.square((0.6, 2.0)).translate((rr_ - 0.01, -1.0)).rotate(90)      # ร่องแถบนิกเกิล
     m = yz(round_cs(cs, 0.25), x0, x1)
-    # ช่องหน้าต่างลดน้ำหนัก/มองระดับถ่าน (ข้างล่าง)
     return m
 
 def cradle():
@@ -182,11 +187,10 @@ def cradle():
     cs = round_cs((arms + foot) - CrossSection.circle(R + 0.15, 160), 0.8)
     m = yz(cs, x0, x1)
     m = m ^ slab(rr(x1 - x0, 60, 9), -60, 60).translate(((x0 + x1) / 2, 0, 0))
-    # ลบมุมขอบบน/ล่าง: แชมเฟอร์ด้วย hull ไม่ได้ → ลบมุมด้วยกล่องเอียงเล็ก
     for mx in P["mag"]:
         m = m - cylz(mx, 0, 3.15, zw - 1, zw + 4.2, 48)                     # แม่เหล็ก 6×2 ซ้อน 2
     cx, cy, cr = P["cable"]
-    m = m - cylz(cx, cy, 2.4, zw - 1, -12, 32)                               # ทางสาย (ซ่อน)
+    m = m - cylz(cx, cy, 3.0, zw - 1, -12, 32)                               # ทางสาย Ø6 (ตามแผน)
     m = m - box(x0 + 8, x1 - 8, -1.2, 1.2, -16.4, -15.0)                     # ร่องระบายน้ำ/ฝุ่น
     return m
 
@@ -223,34 +227,31 @@ def real_parts():
     d["parts_rear_edge"] = box(X(8) - 1.3, X(13) + 1.3, -8.6, 8.6, zb, zb + 3.0)
     d["bms"] = box(6.0, 36.0, -6.3, -1.8, -10.8, -8.8)
     d["cell"] = cylx(0, 0, P["cell_d"] / 2, X_CELL0, X_CELL1, 64)
-    # ข้อ 2: แหวนสัมผัสขั้วลบ (นิกเกิลชุบ/สแตนเลส 0.2 มม.) ระหว่างหน้าถ่านกับสปริง · ขาบัดกรีต่อสาย B− ที่ขอบแหวน
-    # ขาบัดกรี B− ยื่นออกทางบวก Y (กว้าง 3 มม.) ไม่ชนผนังปลอก (r 9.75)
-    tab = box(X_CELL1, X_CELL1 + 0.2, 6.5, 9.2, -1.5, 1.5)
-    d["neg_contact_ring"] = (cylx(0, 0, 7.0, X_CELL1, X_CELL1 + 0.2, 64) - cylx(0, 0, 3.0, X_CELL1 - 0.1, X_CELL1 + 0.3, 48)) + tab
     d["spring"] = cylx(0, 0, 7.5, X_CELL1 + 0.2, X_CELL1 + P["spring"], 32)
     d["cable"] = cylz(P["cable"][0], P["cable"][1], 2.0, -30.0, -10.8, 24)
-    d["light_pipes"] = union([cylz(P["led"][0], s * P["led"][1], 1.0, pcb_z0 + 1.7, 13.8, 24) for s in (-1, 1)])
+    # แก้แบบ: ไม่ใช้แท่งอะคริลิค Ø2 แล้ว → รูแสง Ø2.1 เปิดว่าง เติมซิลิโคนใส neutral cure เป็นช่องแสง
     d["magnets"] = union([cylz(mx, 0, 3.0, P["cradle"][2] + 0.1, P["cradle"][2] + 4.1, 32) for mx in P["mag"]] +
                          [cylz(mx, 0, 3.0, P["cradle"][2] - P["wall"] - 4.1, P["cradle"][2] - P["wall"] - 0.1, 32) for mx in P["mag"]])
     d["box_wall"] = box(10, 100, -40, 40, P["cradle"][2] - P["wall"], P["cradle"][2])
     return d
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "stl"; os.makedirs(out, exist_ok=True)
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "stl")
+    os.makedirs(out, exist_ok=True)
     parts = dict(lux_body=body(), lux_bezel=bezel(), lux_cap=cap(), lux_button=button(), lux_sled=sled(), lux_sleeve=sleeve(),
                  lux_cradle=cradle(), lux_pod=pod(),
                  lux_button_fit_m01=button(-0.1), lux_button_fit_p01=button(+0.1))   # ข้อ 1: ชุดทดสอบ fit ±0.1 (ช่องเดิม 0.2 → 0.3 / 0.1)
     inlay = wordmark(0.3) ^ cylx(0, 0, R - 0.06, 0, 200, 256)          # ทองเติมร่องตัวอักษร (สีทองแต้ม)
     save_stl(inlay, f"{out}/lux_inlay.stl")
     real = real_parts()
-    rep = {"size_mm": f"Ø{2 * R:.0f} × {X_REAR:.1f}", "LB": round(LB, 2), "cell_x": [round(X_CELL0, 2), round(X_CELL1, 2)], "parts": {}, "clash": {}, "notes": []}
+    rep = {"size_mm": f"Ø{2 * R:.0f} × {X_REAR + 0.4:.1f} (รวมขอบท้าย +0.4)", "LB": round(LB, 2), "cell_x": [round(X_CELL0, 2), round(X_CELL1, 2)], "parts": {}, "clash": {}, "notes": []}
     for k, m in parts.items():
         n = save_stl(m, f"{out}/{k}.stl"); rep["parts"][k] = dict(info(m), tris=n)
     for k, m in real.items():
         save_stl(m, f"{out}/real_{k}.stl")
     # ชนกัน: ชิ้นพิมพ์ทุกคู่ + ชิ้นพิมพ์ vs ของจริง (ยกเว้นคู่ที่ตั้งใจสัมผัส)
     allow = {("lux_cradle", "magnets"), ("lux_pod", "magnets"),
-             ("lux_body", "usb_plug"), ("lux_body", "light_pipes"),
+             ("lux_body", "usb_c"),
              ("lux_button", "lux_button_fit_m01"), ("lux_button", "lux_button_fit_p01"),
              ("lux_button_fit_m01", "lux_button_fit_p01")}          # ชุดทดสอบ fit = ตัวเลือกแทนกัน
     names = list(parts) + list(real)
@@ -264,10 +265,12 @@ if __name__ == "__main__":
     # ระยะใส่ประกอบ: ปลอก/sled ต้องลอดเกลียวใน (r_min = bore−0.15)
     def maxr(m):
         v = np.asarray(m.to_mesh().vert_properties)[:, :3]; return round(float(np.hypot(v[:, 1], v[:, 2]).max()), 2)
-    rep["insert_max_r (ต้อง < ยอดเกลียวใน 13.0)"] = {k: maxr(parts[k]) for k in ("lux_sled", "lux_sleeve")}
+    ins = {k: maxr(parts[k]) for k in ("lux_sled", "lux_sleeve")}
+    rep["insert_max_r (ต้อง <= เกลียวในต่ำสุด BORE-0.15 - 0.2)"] = ins
+    assert all(v <= BORE - 0.15 - 0.2 + 1e-6 for v in ins.values()), f"ปลอก/sled ลอดเกลียวไม่ได้: {ins}"
     rep["thread_min_wall_mm"] = round(R - (BORE + P["thread"][2]), 2)
     rep["usb_plug_reach_mm"] = round(P["xiao_x0"] - 1.1 - 0.6, 2)
     rep["volume_cm3_capsule_envelope"] = round(math.pi * R * R * X_REAR / 1000, 1)
-    json.dump(rep, open(f"{out}/lux_check.json", "w"), indent=1, ensure_ascii=False)
+    with open(f"{out}/lux_check.json", "w", encoding="utf-8") as f: json.dump(rep, f, indent=1, ensure_ascii=False)
     print(json.dumps({k: v for k, v in rep.items() if k != "parts"}, indent=1, ensure_ascii=False))
     for k, v in rep["parts"].items(): print(k, v)

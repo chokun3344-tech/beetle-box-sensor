@@ -5,7 +5,7 @@ Runs the **real** firmware (`../firmware/box_sensor/box_sensor.ino`) on a host-s
 `RTC_DATA_ATTR` persistence) and replays every HTTP post through the **real** Google Apps Script (`../server/apps_script.gs`) in Node.
 
 ```
-mkdir -p build && cp ../firmware/box_sensor/{config.h,ds18.h,secrets.example.h} build/ && cp ../firmware/box_sensor/box_sensor.ino build/fw.cpp
+mkdir -p build && cp ../firmware/box_sensor/{config.h,ds18.h,google_roots.h,secrets.example.h} build/ && cp ../firmware/box_sensor/box_sensor.ino build/fw.cpp
 g++ -std=c++17 -O2 -w -Ihal -Ibuild build/fw.cpp hal/simhal.cpp -o build/boxsim
 python3 scenarios.py      # needs node; writes sim_report.json
 ```

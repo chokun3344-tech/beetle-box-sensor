@@ -5,16 +5,31 @@
 //          ใส่ใน Beetle-Registry\.env :  SHEET_URL=<url>  และ  SHEET_SECRET=<คำลับเดียวกัน>
 //          ใส่ใน mat_meter.ino และ box_sensor\secrets.h : SCRIPT_URL / SECRET ค่าเดียวกัน
 //          แก้ไฟล์นี้ภายหลัง: Deploy > Manage deployments > แก้ (ดินสอ) > Version: New version (URL เดิม)
-const SECRET = 'ใส่คำลับยาวๆ';
+const SECRET = '';   // ต้องตั้งก่อน Deploy (ว่าง = ปิดการเขียนทั้งหมด)
 const TABS = ['บันทึก', 'แผน-ทดลอง', 'ไข่-หนอน', 'ด้วง', 'ตู้', 'รูป', 'หมักแมท', 'เซนเซอร์กล่อง'];
 
+// ห่อ error ทั้งหมด: ตอบ "error: ..." (ไม่ใช่ ok) → เครื่องวัดจะไม่ล้างบัฟเฟอร์ข้อมูล
 function doPost(e) {
+  try { return doPostInner(e); }
+  catch (err) { return out('error: ' + err.message); }
+}
+// กันสูตรถูกฝังจากค่าที่ส่งเข้า: ขึ้นต้น = + - @ → Sheets ประมวลเป็นสูตร (เช่น IMPORTRANGE/HYPERLINK)
+function safe(v) {
+  return (typeof v === 'string' && /^[=+\-@]/.test(v)) ? "'" + v : v;
+}
+function doPostInner(e) {
+  if (!SECRET) return out('error: ยังไม่ได้ตั้ง SECRET ในสคริปต์ (ปิดการเขียนไว้)');   // ว่าง = เปิดโล่ง → ปิดไว้
   const d = JSON.parse(e.postData.contents);
   if (d.secret !== SECRET) return out('denied');
   const ss = SpreadsheetApp.getActive();
   if (d.type === 'row') {                       // จาก tools/sheet_push.py
     if (TABS.indexOf(d.tab) < 0 || !Array.isArray(d.values)) return out('bad');
-    ss.getSheetByName(d.tab).appendRow(d.values);
+    if (d.reqId) {                              // กันซ้ำเมื่อคำตอบหาย: reqId เคยเขียนแล้ว = ข้าม
+      const rp = PropertiesService.getScriptProperties();
+      if (rp.getProperty('req_' + d.reqId)) return out('dup');
+      rp.setProperty('req_' + d.reqId, '1');
+    }
+    ss.getSheetByName(d.tab).appendRow(d.values.map(safe));
     return out('ok');
   }
   if (d.type === 'box') {                       // เครื่องวัดกล่องด้วง: หลายแถวต่อครั้ง, age = วินาทีก่อนส่ง
@@ -22,7 +37,7 @@ function doPost(e) {
     try {
       const sh = ss.getSheetByName('เซนเซอร์กล่อง');
       const now = Date.now();
-      const v = x => (x === null || x === undefined) ? '' : x;
+      const v = x => (x === null || x === undefined) ? '' : safe(x);
       // ตัดแถวซ้ำ: เครื่องส่งซ้ำได้ถ้าคำตอบ HTTP หาย → จำ (boot, seq) ล่าสุดต่อกล่อง
       const props = PropertiesService.getScriptProperties();
       const key = 'box_last_' + d.id;
@@ -37,7 +52,7 @@ function doPost(e) {
   }
   // ไม่มี type = เครื่องวัดแมทหมัก
   ss.getSheetByName('หมักแมท').appendRow([new Date(), d.bin, d.tCore, d.tAir, d.dT, d.moist,
-    d.nh3, d.nh3Ratio, d.phase, d.peak, d.coolH, d.alert]);
+    d.nh3, d.nh3Ratio, d.phase, d.peak, d.coolH, d.alert].map(safe));
   return out('ok');
 }
 function out(s) { return ContentService.createTextOutput(s); }

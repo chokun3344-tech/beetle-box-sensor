@@ -1,5 +1,5 @@
 {
- "size_mm": "Ø30 × 109.1",
+ "size_mm": "Ø30 × 109.5 (รวมขอบท้าย +0.4)",
  "LB": 100.1,
  "cell_x": [
   40.0,
@@ -7,7 +7,7 @@
  ],
  "parts": {
   "lux_body": {
-   "vol_cm3": 17.91,
+   "vol_cm3": 17.94,
    "bbox": [
     0.0,
     -15.0,
@@ -16,9 +16,9 @@
     15.0,
     15.0
    ],
-   "genus": 5,
-   "status": "No error",
-   "tris": 128488
+   "genus": 3,
+   "status": "Error.NoError",
+   "tris": 130364
   },
   "lux_bezel": {
    "vol_cm3": 0.41,
@@ -31,11 +31,11 @@
     15.0
    ],
    "genus": 1,
-   "status": "No error",
+   "status": "Error.NoError",
    "tris": 4800
   },
   "lux_cap": {
-   "vol_cm3": 5.44,
+   "vol_cm3": 5.52,
    "bbox": [
     93.1,
     -15.0,
@@ -45,8 +45,8 @@
     15.0
    ],
    "genus": 0,
-   "status": "No error",
-   "tris": 132890
+   "status": "Error.NoError",
+   "tris": 132142
   },
   "lux_button": {
    "vol_cm3": 0.09,
@@ -59,39 +59,39 @@
     15.15
    ],
    "genus": 0,
-   "status": "No error",
+   "status": "Error.NoError",
    "tris": 740
   },
   "lux_sled": {
-   "vol_cm3": 1.93,
+   "vol_cm3": 1.59,
    "bbox": [
     3.4,
-    -12.85,
-    -12.85,
+    -12.5,
+    -12.5,
     39.6,
-    12.85,
-    12.75
+    12.5,
+    12.39
    ],
-   "genus": 3,
-   "status": "No error",
-   "tris": 1870
+   "genus": 2,
+   "status": "Error.NoError",
+   "tris": 1968
   },
   "lux_sleeve": {
-   "vol_cm3": 4.75,
+   "vol_cm3": 4.49,
    "bbox": [
     39.6,
-    -12.85,
-    -12.85,
+    -12.5,
+    -12.5,
     93.1,
-    12.85,
-    12.85
+    12.5,
+    12.5
    ],
    "genus": 1,
-   "status": "No error",
-   "tris": 2792
+   "status": "Error.NoError",
+   "tris": 2784
   },
   "lux_cradle": {
-   "vol_cm3": 20.16,
+   "vol_cm3": 20.09,
    "bbox": [
     20.0,
     -17.2,
@@ -101,7 +101,7 @@
     3.0
    ],
    "genus": 1,
-   "status": "No error",
+   "status": "Error.NoError",
    "tris": 2036
   },
   "lux_pod": {
@@ -115,8 +115,8 @@
     -24.2
    ],
    "genus": 11,
-   "status": "No error",
-   "tris": 5976
+   "status": "Error.NoError",
+   "tris": 5984
   },
   "lux_button_fit_m01": {
    "vol_cm3": 0.09,
@@ -129,7 +129,7 @@
     15.15
    ],
    "genus": 0,
-   "status": "No error",
+   "status": "Error.NoError",
    "tris": 740
   },
   "lux_button_fit_p01": {
@@ -143,7 +143,7 @@
     15.15
    ],
    "genus": 0,
-   "status": "No error",
+   "status": "Error.NoError",
    "tris": 748
   }
  },
@@ -153,9 +153,9 @@
   "lux_button_fit_m01 × lux_button_fit_p01": "ok-ตั้งใจ 91.635"
  },
  "notes": [],
- "insert_max_r (ต้อง < ยอดเกลียวใน 13.0)": {
-  "lux_sled": 12.85,
-  "lux_sleeve": 12.85
+ "insert_max_r (ต้อง <= เกลียวในต่ำสุด BORE-0.15 - 0.2)": {
+  "lux_sled": 12.5,
+  "lux_sleeve": 12.5
  },
  "thread_min_wall_mm": 1.4,
  "usb_plug_reach_mm": 1.0,

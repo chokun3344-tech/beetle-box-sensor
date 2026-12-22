@@ -15,10 +15,10 @@ heat, cold, a **re-fermenting substrate** (substrate warmer than air) and drying
 ## What's here
 | Path | What |
 |---|---|
-| `firmware/box_sensor/` | Arduino firmware for **Seeed XIAO ESP32-C6** — no external libraries (own DS18B20/1-Wire driver `ds18.h`), RTC ring buffer (24 h offline), boot-id + sequence dedupe, serial setup/calibration commands |
+| `firmware/box_sensor/` | Arduino firmware for **Seeed XIAO ESP32-C6** — no external libraries (own DS18B20/1-Wire driver `ds18.h`), TLS certificate check against Google roots (`google_roots.h`), RTC ring buffer (24 h offline), boot-id + sequence dedupe, serial setup/calibration commands |
 | `server/apps_script.gs` | Google Apps Script web app: validates a shared secret, de-duplicates, writes the sensor tab |
 | `sim/` | Host simulator running the real firmware + real Apps Script — 17 fault scenarios, all passing |
-| `hardware/lux/` | **LUX** capsule design (current): parametric CAD (Python + manifold3d) → STL, mesh clash checks (0 collisions), 13×7 perfboard wiring plan with automatic netlist check against `config.h`, Blender render scene, CAD of the 38×28×20 cm rearing box |
+| `hardware/lux/` | **LUX** capsule design (current): parametric CAD (Python + manifold3d) → STL, mesh clash checks (0 collisions), 13×7 perfboard wiring plan with automatic netlist check against `config.h`, Blender render scene, battery/BMS wiring guide (Thai, `guide/คู่มือต่อแบต_LUX.html`), CAD of the 38×28×20 cm rearing box |
 | `hardware/v1.1/` | First design (rectangular enclosure, SolidWorks CAD via COM API — needs a SolidWorks helper lib not included), 16×8 perfboard plan, assembly guide (Thai) |
 | `docs/` | Design plan, test report, BOM with real prices (Thai) |
 
@@ -30,7 +30,8 @@ XIAO ESP32-C6 · SHT40 · DS18B20 probe · capacitive soil-moisture v2.0 (TLC555
 2. Server: paste `server/apps_script.gs` into a Google Sheet's Apps Script, set `SECRET`, deploy as web app.
 3. CAD: `cd hardware/lux && pip install manifold3d numpy matplotlib && python make_lux.py stl` → STL + `stl/lux_check.json` (clash report).
 4. Wiring: `python perfboard_lux.py ../../firmware/box_sensor/config.h guide` → top/bottom wiring images + netlist check.
-5. Serial setup (115200): `id T02`, `cal air`, `cal water`, `cal ok`, `bat 3.95`, `status`, `sleep`.
+5. Battery: follow `hardware/lux/guide/คู่มือต่อแบต_LUX.html` step by step (XIAO ESP32-C6 only). Do not solder with the cell inserted.
+6. Serial setup (115200): `id T02`, `cal air`, `cal water`, `cal ok`, `bat 3.95`, `status`, `sleep`.
 
 ## Status
 Designed and verified in simulation / CAD; first physical prototype is being built (Dec 2026). Issues and PRs welcome —

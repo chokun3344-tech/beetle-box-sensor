@@ -13,8 +13,10 @@ RES = int(argv[3]) if len(argv) > 3 else 100
 VIEWS = argv[4:] or ["hero", "front", "cutaway", "explode", "box", "boxclose"]
 os.makedirs(OUT, exist_ok=True)
 
-ZB = -5.08; XC = lambda c: 5.63 + 2.54 * (c - 1); X0 = 2.7; PCB0 = ZB + 2.5
-LB, XREAR, CELL0, CELL1 = 100.1, 109.1, 40.0, 105.5
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lux_params as LP          # ค่าพิกัดร่วมกับ make_lux.py (ไม่ hardcode ซ้ำ)
+ZB = LP.ZB; XC = LP.XC; X0 = LP.X_XIAO0; PCB0 = ZB + 2.5
+LB, XREAR, CELL0, CELL1 = LP.LB, LP.X_REAR, LP.CELL0, LP.CELL1
 
 def srgb(h):
     h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -55,7 +57,21 @@ def mat(name, rgb, rough=0.5, metal=0.0, trans=0.0, emit=None, es=4.0, aniso=0.0
     if sheen: b.inputs["Sheen Weight"].default_value = sheen
     if alpha < 1: b.inputs["Alpha"].default_value = alpha
     if emit: b.inputs["Emission Color"].default_value = (*emit, 1); b.inputs["Emission Strength"].default_value = es
+    if rough >= 0.3 and not metal and not trans and not emit and alpha >= 1: micro(m, rough)   # ผิวด้าน: ร่องเล็กๆ จากการพิมพ์
     MATS[name] = m; return m
+
+def micro(m, rough):
+    """Matte print texture: fine noise -> Bump (normal) + roughness jitter. Subtle on purpose."""
+    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord"); nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 1.6; nz.inputs["Detail"].default_value = 8.0; nz.inputs["Roughness"].default_value = 0.65
+    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.07; bp.inputs["Distance"].default_value = 0.0008
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = 0.0; mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = max(0.05, rough - 0.08); mr.inputs["To Max"].default_value = min(0.95, rough + 0.10)
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    nt.links.new(nz.outputs["Fac"], bp.inputs["Height"]); nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
 
 def materials():
     return dict(
@@ -71,7 +87,9 @@ def materials():
         plast=mat("พลาสติกดำ", srgb("#1b1b1b"), 0.45), cell=mat("ปลอกถ่าน", srgb("#1e6f86"), 0.3),
         res=mat("ตัวต้านทาน", srgb("#5b8fd6"), 0.4), cap=mat("MLCC", srgb("#d8a24a"), 0.4),
         ledo=mat("LED ส้ม", srgb("#ffa000"), 0.2, emit=srgb("#ff9a00"), es=6), ledr=mat("LED แดง", srgb("#6a1010"), 0.3),
+        glowr=mat("ท่อแสงแดง", srgb("#ffd0d0"), 0.05, trans=0.6, emit=srgb("#ff3a3a"), es=9.0),
         rub=mat("ยาง", srgb("#0b0b0b"), 0.8), cablem=mat("สายดำ", srgb("#141414"), 0.5),
+        wg=mat("สายเขียว", srgb("#2e8b3e"), 0.5),
         wr=mat("สายแดง", srgb("#b51717"), 0.5), wy=mat("สายเหลือง", srgb("#e1b012"), 0.5), wbl=mat("สายฟ้า", srgb("#1b63c6"), 0.5),
         boxc=mat("PP ใส", srgb("#f6f9fb"), 0.04, trans=1.0, ior=1.49), latch=mat("ล็อคขาว", srgb("#f2f0ea"), 0.4),
         mesh=mat("ตาข่าย", srgb("#2a2a2a"), 0.8, alpha=0.55), soil=mat("แมท", srgb("#3b2a1c"), 0.95),
@@ -97,10 +115,8 @@ def stl(name, m, par, off=(0, 0, 0), auto=30):
     bpy.ops.wm.stl_import(filepath=os.path.join(STL, name + ".stl"))
     o = bpy.context.selected_objects[0]; o.name = name
     put(o, m, par, off, smooth=False)
-    try:
-        bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_auto_smooth(angle=math.radians(auto))
-    except Exception as e:
-        print("smooth", e)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.shade_auto_smooth(angle=math.radians(auto))   # ไม่มี try: ถ้า op หาย ต้องให้ล้มทันที (ไม่ใช่ flat เงียบ ๆ)
     return o
 
 def cube(x0, x1, y0, y1, z0, z1, m, par, off=(0, 0, 0), bevel=0.0):
@@ -132,16 +148,12 @@ def capsule(M, par, ex=None, cut=False, led_on=True, with_mount=True):
     g = lambda k: E.get(k, (0, 0, 0))
     shells = []
     shells.append(stl("lux_body", M["black"], par, g("body")))
-    stl("lux_inlay", M["goldp"], par, g("body"))
+    shells.append(stl("lux_inlay", M["goldp"], par, g("body")))    # ตัวอักษรทองอยู่ในร่องตัวถัง → ต้องถูกตัดด้วย
     shells.append(stl("lux_bezel", M["gold"], par, g("bezel")))
     shells.append(stl("lux_cap", M["gold"], par, g("cap"), auto=40))
     stl("lux_button", M["gold"], par, g("button"))
     shells.append(stl("lux_sled", M["black2"], par, g("sled")))
     shells.append(stl("lux_sleeve", M["black2"], par, g("sleeve")))
-    # โอริงหน้า 27×1
-    bpy.ops.mesh.primitive_torus_add(major_radius=14.0, minor_radius=0.5, major_segments=96, minor_segments=16,
-                                     location=(LB + 0.35, 0, 0), rotation=(0, math.pi / 2, 0))
-    put(bpy.context.active_object, M["rub"], par, g("cap"))
     electronics(M, par, g("sled"), led_on)
     # ถ่าน + สปริง + แถบนิกเกิล
     o = g("cell")
@@ -185,8 +197,6 @@ def electronics(M, par, o, led_on):
     cube(X0 + 7.5, X0 + 19.0, -6.7, 6.7, PCB0 + 1.0, PCB0 + 3.15, M["steel"], par, o, 0.3)
     cube(X0 - 1.1, X0 + 6.25, -4.47, 4.47, PCB0 + 1.0, PCB0 + 4.16, M["steel"], par, o, 1.2)
     cube(X0 + 19.2, X0 + 20.8, -2.9, 2.9, PCB0 + 1.0, PCB0 + 1.6, M["plast"], par, o, 0.1)
-    cube(X0 + 3.8, X0 + 5.0, 5.2, 6.4, PCB0 + 1.0, PCB0 + 1.5, M["ledo"] if led_on else M["ledr"], par, o)
-    cube(X0 + 3.8, X0 + 5.0, -6.4, -5.2, PCB0 + 1.0, PCB0 + 1.5, M["ledr"], par, o)
     for s in (-1, 1):
         cube(X0 + 6.2, X0 + 9.2, s * 7.4 - 1.0, s * 7.4 + 1.0, PCB0 + 1.0, PCB0 + 1.7, M["plast"], par, o, 0.2)
     # ชิ้นท้ายบอร์ด จากแผนบัดกรี perfboard_lux.json (ตรงกับที่ตรวจแล้ว)
@@ -214,6 +224,9 @@ def electronics(M, par, o, led_on):
             cube(xs - 3, xs + 3, ys - 3, ys + 3, ZB, ZB + 3.5, M["plast"], par, o, 0.3)
             cube(xs - 3.05, xs + 3.05, ys - 3.05, ys + 3.05, ZB + 3.3, ZB + 3.6, M["steel"], par, o)
             cyl("z", (xs, ys), 1.75, ZB + 3.5, ZB + 13.0, M["plast"], par, o, 32)
+        elif name.startswith("W"):                                   # สายแบตใต้บอร์ด (BAT+ / BAT−)
+            (xa, ya), (xb, yb) = pts
+            curve([(xa, ya, ZB - 2.6), (xb, yb, ZB - 2.6)], 0.4, M["wr"], par, o, poly=True)
         elif name.startswith("CABLE"):
             cols = (M["wbl"], M["wy"], M["wr"], M["cablem"], M["wr"], M["wy"])
             for k, (x, y) in enumerate(pts):
@@ -226,8 +239,10 @@ def electronics(M, par, o, led_on):
     curve([(36, -4, -9.6), (38.5, -4.0, -8.5), (39.9, -1.5, -0.6)], 0.4, M["wr"], par, o)
 
 def light_pipes(M, par, o, led_on):
+    return   # rev5: ตัด LED และท่อแสงออกจากแคปซูลแล้ว
     for s in (-1, 1):
-        cyl("z", (7.1, s * 5.8), 1.0, PCB0 + 1.7, 13.8 if s < 0 else 13.85, M["glow"] if (s > 0 and led_on) else M["clear"], par, o, 32)
+        mat_pipe = (M["glowr"] if s < 0 else M["glow"]) if led_on else M["clear"]    # แดง = ชาร์จ, ส้ม = สถานะ (ทั้งคู่เรืองเมื่อเปิดไฟ)
+        cyl("z", (7.1, s * 5.8), 1.0, PCB0 + 1.7, 13.8, mat_pipe, par, o, 32)     # ตำแหน่ง LED ตรงกับ make_lux P["led"]
 
 def cable_run(M, par, to_z=-31.0):
     curve([(26.5, 3.0, -14.0), (26.5, 3.0, -22.0), (26.5, 3.0, to_z)], 2.0, M["cablem"], par, poly=True)
@@ -238,7 +253,7 @@ def pod_set(M, par, off=(0, 0, 0)):
         cyl("z", (mx, 0), 3.0, -28.3, -24.3, M["nickel"], par, off, 48)
     cube(46, 56, -5, 5, -37.0, -36.0, M["pcbb"], par, off, 0.2)          # SHT40 ชิดช่องระบาย
 
-def probes(M, par, top_y=-13.0, depth=70.0):
+def probes(M, par, top_y=-13.0):
     # โพรบ capacitive (แผ่นดำ) + DS18B20 สแตนเลส ลงแมทจากใต้ pod
     x1, x2 = 38.0, 68.0
     cube(x1 - 11.5, x1 + 11.5, top_y - 98, top_y - 30, -32.0, -30.4, M["pcb"], par, (0, 0, 0), 0.3)
@@ -256,7 +271,8 @@ def xl_box(M, par, lid=True, soil_z=92.0):
     stl("box_latches", M["latch"], par)
     # แมท: ทรงสอบตามผนังใน
     bpy.ops.mesh.primitive_cube_add(size=1); s = bpy.context.active_object
-    bot = (352 - 4.6, 252 - 4.6); top_at = lambda z: (352 - 4.6 + (370 - 352) * (z - 4) / 172, 252 - 4.6 + (270 - 252) * (z - 4) / 172)
+    W2 = 4.4   # ผนังสองข้าง 2.2 มม. (ตรงกับ make_box_xl.py)
+    bot = (352 - W2, 252 - W2); top_at = lambda z: (352 - W2 + (370 - 352) * (z - 4) / 172, 252 - W2 + (270 - 252) * (z - 4) / 172)
     import bmesh
     bm = bmesh.new(); vs = []
     for z in (2.8, soil_z):
@@ -345,23 +361,29 @@ def view_hero(name="1_LUX_hero"):
     sc = reset(); M = materials(); D = empty("DEV")
     capsule(M, D); light_pipes(M, D, (0, 0, 0), True)
     bpy.context.view_layer.update()
-    t = mm(D, (52, 0, -2)); dark_studio(sc, t, -0.022)
+    t = mm(D, (52, 0, -2)); dark_studio(sc, t, -0.015)      # แคปซูลวางพื้น: ก้นที่ z=-15 มม.
     look(sc, mm(D, (-95, -175, 95)), t, 70, fstop=4.0); render(sc, name)
 
 def view_front(name="2_LUX_หน้า_USB-C"):
     sc = reset(); M = materials(); D = empty("DEV")
     capsule(M, D); light_pipes(M, D, (0, 0, 0), True)
     bpy.context.view_layer.update()
-    t = mm(D, (2, 0, 1)); dark_studio(sc, t, -0.022)
+    t = mm(D, (2, 0, 1)); dark_studio(sc, t, -0.015)
     look(sc, mm(D, (-150, -85, 60)), t, 105, fstop=8.0); render(sc, name)
 
 def view_cutaway(name="3_LUX_ผ่าครึ่ง_ภายใน"):
     sc = reset(); M = materials(); D = empty("DEV")
-    shells = capsule(M, D, led_on=True, cut=True)
+    capsule(M, D, led_on=True, cut=True)
     light_pipes(M, D, (0, 0, 0), True)
-    cutter(D, shells + [o for o in D.children if o.name.startswith(("lux_cradle", "lux_button"))])
     bpy.context.view_layer.update()
-    t = mm(D, (55, 0, -3)); dark_studio(sc, t, -0.022)
+    # ตัดทุกชิ้น MESH ในแคปซูล (สายเส้นโค้ง CURVE ตัดด้วย Boolean ไม่ได้ จึงยังโชว์เต็มเส้น — ข้อจำกัดของภาพผ่าครึ่ง)
+    for o in [c for c in D.children_recursive if c.type == "CURVE"]:     # สายเป็น CURVE → แปลงเป็น MESH ให้ Boolean ตัดได้
+        bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.convert(target="MESH")
+    meshes = [o for o in D.children_recursive if o.type == "MESH"]
+    cutter(D, meshes)
+    bpy.context.view_layer.update()
+    t = mm(D, (55, 0, -3)); dark_studio(sc, t, -0.015)
     look(sc, mm(D, (45, 190, 120)), t, 50, fstop=11.0); render(sc, name)
 
 def view_explode(name="4_LUX_แยกชิ้น"):
@@ -374,6 +396,63 @@ def view_explode(name="4_LUX_แยกชิ้น"):
     bpy.context.view_layer.update()
     t = mm(D, (60, 0, -18)); dark_studio(sc, t, -0.101)
     look(sc, mm(D, (-70, -300, 120)), t, 50, fstop=16); render(sc, name)
+
+def view_zoom(name="7_LUX_zoom_จุดติดกล่อง"):
+    """Close-up: cradle + magnets + cable through Ø6 hole + probe/DS18B20 down into soil (outside wall, box transparent)."""
+    sc = reset(); M = materials(); B = empty("BOX")
+    xl_box(M, B)
+    D = empty("DEV", B); D.matrix_parent_inverse = Matrix.Identity(4); D.matrix_basis = mount_matrix()
+    capsule(M, D); light_pipes(M, D, (0, 0, 0), True); cable_run(M, D); pod_set(M, D)
+    probes(M, D)
+    bpy.context.view_layer.update()
+    t = mm(D, (30, -40, -20)); room_studio(sc, t, 0.0)           # แท่นติด + pod + โพรบ capacitive/DS18B20 ใต้ pod
+    cam = mm(D, (-70, -10, 270))
+    look(sc, cam, t, 70, fstop=8.0, focus=(Vector(t) - Vector(cam)).length)
+    render(sc, name)
+
+def view_route(name="8_LUX_เดินสาย_แคปซูล_ถึง_pod"):
+    """Exploded side view: body/button lifted along the cable axis; 6-core cable from perfboard pads through
+    cradle Ø6 hole, through wall (2.2 mm, z -24.2..-22), to pod inside. Schematic: hole/cable diameters approximate."""
+    sc = reset(); M = materials(); D = empty("DEV")
+    ex = dict(body=(0, 0, 22), bezel=(0, 0, 22), button=(0, 0, 34), cap=(0, 0, 0), cell=(0, 0, 0), sleeve=(0, 0, 0),
+              cradle=(0, 0, 0), sled=(0, 0, 0))
+    capsule(M, D, ex, with_mount=False)                    # ไม่วาดแท่นดำ เพื่อให้เห็นสายลงรู Ø6 และ pod
+    light_pipes(M, D, (0, 0, 22), True)
+    pod_set(M, D)
+    hx, hy, hr, z0, z1 = 26.5, 3.0, 3.0, -24.2, -22.0                        # รู Ø6 ตรงทางสาย (แผ่นรอบรูแยกเป็น 4 ชิ้น)
+    cube(-20, hx - hr, -60, 60, z0, z1, M["boxc"], D)
+    cube(hx + hr, 130, -60, 60, z0, z1, M["boxc"], D)
+    cube(hx - hr, hx + hr, -60, hy - hr, z0, z1, M["boxc"], D)
+    cube(hx - hr, hx + hr, hy + hr, 60, z0, z1, M["boxc"], D)
+    # 6 แกน: SDA, SCL, MOIST(AOUT), GND, 3V3S(VCC), DQ — จุดบัดกรีบนแผ่น perfboard → ลงสายผ่านรูแท่น (x26.5,y3.0)
+    pads = [("SDA", 11, 1, M["wy"]), ("SCL", 12, 1, M["wbl"]), ("MOIST", 13, 1, M["wg"]),
+            ("GND", 11, 2, M["cablem"]), ("VCC", 12, 2, M["wr"]), ("DQ", 12, 6, M["wy"])]
+    for k, (nm, col, row, mt) in enumerate(pads):
+        a = 2 * math.pi * k / 6
+        bx, by = 26.5 + 1.1 * math.cos(a), 3.0 + 1.1 * math.sin(a)
+        px, py = LP.XC(col), -7.62 + 2.54 * (row - 1)
+        curve([(px, py, ZB - 2.6), (px, py, ZB - 5.0), (bx, by, -10.0), (bx, by, -22.0), (bx, by, -31.0)], 0.32, mt, D, poly=True)
+    bpy.context.view_layer.update()
+    t = mm(D, (45, 0, -18)); room_studio(sc, t, 0.0)          # จุดผ่านผนัง: สาย 6 แกนลงรูแล้วเข้า pod
+    cam = mm(D, (-150, -300, -40))                           # ถอยออกให้เห็นทั้ง แคปซูล-ผนัง-pod
+    look(sc, cam, t, 40, fstop=22.0, focus=(Vector(t) - Vector(cam)).length)
+    render(sc, name)
+
+def view_podzoom(name="9_LUX_ซูมสายที่_pod", side=-1):
+    """Close-up of the 6-core cable entering the pod (wall hidden so the entry point is visible)."""
+    sc = reset(); M = materials(); D = empty("DEV")
+    ex = dict(body=(0, 0, 22), bezel=(0, 0, 22), button=(0, 0, 34))
+    capsule(M, D, ex, with_mount=False)
+    pod_set(M, D)
+    pads = [(26.5 + 1.1 * math.cos(2 * math.pi * k / 6), 3.0 + 1.1 * math.sin(2 * math.pi * k / 6)) for k in range(6)]
+    cols = [M["wy"], M["wbl"], M["wg"], M["cablem"], M["wr"], M["wy"]]
+    for (bx, by), mt in zip(pads, cols):
+        curve([(bx, by, -10.0), (bx, by, -22.0), (bx, by, -31.0)], 0.32, mt, D, poly=True)
+    bpy.context.view_layer.update()
+    t = mm(D, (26.5, 3.0, -28)); room_studio(sc, t, 0.0)
+    cam = mm(D, (-30, -110, -10)) if side < 0 else mm(D, (-20, 95, -4))   # side=+1: มุมจากอีกด้านของแกนสาย
+    look(sc, cam, t, 85, fstop=8.0, focus=(Vector(t) - Vector(cam)).length)
+    render(sc, name)
 
 def view_box(name="5_LUX_ติดกล่อง_XL_T02", close=False):
     sc = reset(); M = materials(); B = empty("BOX")
@@ -395,4 +474,8 @@ if "front" in VIEWS: view_front()
 if "cutaway" in VIEWS: view_cutaway()
 if "explode" in VIEWS: view_explode()
 if "box" in VIEWS: view_box()
+if "zoom" in VIEWS: view_zoom()
+if "route" in VIEWS: view_route()
+if "podzoom" in VIEWS: view_podzoom()
+if "podzoom2" in VIEWS: view_podzoom("10_LUX_ซูมสายที่_pod_มุม2", side=1)
 if "boxclose" in VIEWS: view_box("6_LUX_ติดกล่อง_ใกล้", close=True)
