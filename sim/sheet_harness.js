@@ -4,8 +4,9 @@ const [gsPath, postsPath, secret, outPath] = process.argv.slice(2);
 let src = fs.readFileSync(gsPath, 'utf8').replace(/const SECRET = '[^']*';/, `const SECRET = ${JSON.stringify(secret)};`);
 const sheets = {};
 const mkSheet = n => ({ rows: [], appendRow(r) { this.rows.push(r); }, getLastRow() { return this.rows.length + 1; },
+  max: 1000, getMaxRows() { return this.max; }, insertRowsAfter(at, n) { if (at !== this.max) throw Error('insertRowsAfter ' + at); this.max += n; },   // ชีตจริงเริ่มที่ 1,000 แถว
   getRange(r, c, nr, nc) { const sh = this; return { setValues(v) { if (v.length !== nr || v[0].length !== nc) throw Error('size');
-    if (r !== sh.rows.length + 2) throw Error('row ' + r); v.forEach(x => sh.rows.push(x)); } }; } });
+    if (r !== sh.rows.length + 2) throw Error('row ' + r); if (r + nr - 1 > sh.max) throw Error('เลยขอบชีต'); v.forEach(x => sh.rows.push(x)); } }; } });
 for (const n of ['บันทึก','แผน-ทดลอง','ไข่-หนอน','ด้วง','ตู้','รูป','หมักแมท','เซนเซอร์กล่อง']) sheets[n] = mkSheet(n);
 const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || null }) };
 const ContentService = { createTextOutput: s => s };
